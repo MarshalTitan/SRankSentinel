@@ -1,0 +1,27 @@
+name: Characterize original BossMod assist IPC
+
+on:
+  pull_request:
+    paths:
+      - .github/scripts/Test-BossModAssistContract.ps1
+      - .github/workflows/bossmod-assist-contract.yml
+      - docs/bossmod-only-feasibility.md
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check out original BossMod v7.5.8.5
+        uses: actions/checkout@v4
+        with:
+          repository: awgil/ffxiv_bossmod
+          ref: 02a16b4425ceed2b63994468da406adddefcd57b
+          path: upstream-bossmod
+          persist-credentials: false
+      - name: Exercise public preset callbacks and verify encounter signals
+        shell: pwsh
+        run: ./.github/scripts/Test-BossModAssistContract.ps1 -BossModRoot ./upstream-bossmod
