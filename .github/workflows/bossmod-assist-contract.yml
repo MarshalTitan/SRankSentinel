@@ -1,0 +1,34 @@
+name: Characterize original BossMod assist IPC
+
+on:
+  pull_request:
+    paths:
+      - .github/scripts/Test-BossModAssistContract.ps1
+      - .github/workflows/bossmod-assist-contract.yml
+      - docs/bossmod-only-feasibility.md
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check out original BossMod v7.5.8.5
+        uses: actions/checkout@v4
+        with:
+          repository: awgil/ffxiv_bossmod
+          ref: 02a16b4425ceed2b63994468da406adddefcd57b
+          path: upstream-bossmod
+          persist-credentials: false
+      - name: Check out Auto Hunt Train v1.4.1.0 reference source
+        uses: actions/checkout@v4
+        with:
+          repository: nxships/FFXIV-AutoHuntTrain
+          ref: a6557a568a37b1fc733317e72926f99b3343742c
+          path: upstream-hunt-train
+          persist-credentials: false
+      - name: Check preset lifecycle, generic rotation and target selection
+        shell: pwsh
+        run: ./.github/scripts/Test-BossModAssistContract.ps1 -BossModRoot ./upstream-bossmod -HuntTrainRoot ./upstream-hunt-train
