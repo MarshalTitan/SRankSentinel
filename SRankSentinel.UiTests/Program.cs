@@ -309,7 +309,7 @@ internal static partial class Program
                     ImGui.Begin("Modern-shell-test", SentinelModernWindowChrome.UseCustomHeader(ImGuiWindowFlags.NoSavedSettings));
                     SentinelModernAppShell.Draw(
                         new SentinelModernAppShellOptions("Test", "S Rank Sentinel", "Main")
-                        { Scale = scale, ReducedMotion = true, SurfaceStyle = SentinelModernAppSurfaceStyle.Unified,
+                        { Scale = scale, Layout = SentinelModernAppLayoutOptions.Compact, ReducedMotion = true, SurfaceStyle = SentinelModernAppSurfaceStyle.Unified,
                           AmbientIntensity = 0.9f, DrawPluginIcon = _ => { } },
                         shell,
                         [new SentinelModernNavItem("Main", null, "Main") { DrawIcon = _ => navigationCalls++ }],
@@ -354,14 +354,16 @@ internal static partial class Program
         var header = FindWindow(parent, "##Modern2Header");
         var navigation = FindWindow(parent, "##Modern2Rail");
         var content = FindWindow(parent, "##Modern2Page");
-        Check(MathF.Abs(header.Size.Y - 56f * scale) < 1f, "The compact Core header size changed.");
+        Check(header.Size.Y >= SentinelModernAppLayoutOptions.Compact.HeaderHeight * scale - 1f &&
+            header.Size.Y <= (SentinelModernAppLayoutOptions.Compact.HeaderHeight + 55f) * scale,
+            "The compact Core header did not fit its one or two rows.");
         Check((header.Flags & (ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse)) ==
             (ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) &&
             !header.ScrollbarX && !header.ScrollbarY, "Header scrollbars or mouse scrolling were enabled.");
         Check(navigation.Pos.X + navigation.Size.X <= content.Pos.X &&
             MathF.Abs(navigation.Pos.Y - content.Pos.Y) < 1f, "Navigation stacked above content or left the left pane.");
         Check(header.Pos.Y + header.Size.Y <= navigation.Pos.Y, "Navigation was inserted into the header.");
-        Check(content.Size.X >= 320f * scale && MathF.Abs(navigation.Size.X - 64f * scale) < 1f,
+        Check(content.Size.X >= 320f * scale && MathF.Abs(navigation.Size.X - SentinelModernAppLayoutOptions.Compact.RailWidth * scale) < 1f,
             "Icon rail or right pane is unusable at the minimum window width.");
         Check((FindWindow(parent).Flags & ImGuiWindowFlags.NoTitleBar) != 0,
             "Modern drew a duplicate native title bar.");
@@ -573,7 +575,7 @@ internal static partial class Program
         var minimize = header.Pos + new Vector2(header.Size.X - 65f, header.Size.Y / 2f);
         ClickConsumer(plugin, minimize);
         ConsumerFrame(plugin);
-        Check(config.ModernWindowCollapsed && !window.Collapsed && window.Size == new Vector2(920, 56),
+        Check(config.ModernWindowCollapsed && !window.Collapsed && window.Size == new Vector2(920, SentinelModernAppLayoutOptions.Compact.HeaderHeight),
             "Modern minimize did not leave its custom header visible.");
         Check(config.ModernExpandedHeight == 720 && config.ModernExpandedWidth == 920 &&
             window.Pos == new Vector2(145, 95), "Modern minimize lost expanded size or placement.");
@@ -583,7 +585,7 @@ internal static partial class Program
         config.Initialize(pluginInterface);
         plugin = CreateConsumer(config);
         for (var frame = 0; frame < 3; frame++) ConsumerFrame(plugin);
-        Check(window.Size == new Vector2(920, 56) && window.Pos == new Vector2(145, 95),
+        Check(window.Size == new Vector2(920, SentinelModernAppLayoutOptions.Compact.HeaderHeight) && window.Pos == new Vector2(145, 95),
             "Reloading a minimized Modern window lost its size or position.");
         // Focus the actual Core button captured by the persistence callback, then send real input events.
         foreach (var key in new[] { ImGuiKey.Space, ImGuiKey.GamepadFaceDown })
@@ -706,7 +708,7 @@ internal static partial class Program
         for (var frame = 0; frame < 3; frame++) ConsumerFrame(plugin);
         var window = FindWindow(Plugin.ConfigurationWindowId);
         var header = FindWindow(Plugin.ConfigurationWindowId, "##Modern2Header");
-        var start = header.Pos + new Vector2(header.Size.X - 150f, header.Size.Y / 2f);
+        var start = header.Pos + new Vector2(header.Size.X - 220f, header.Size.Y / 2f);
         var io = ImGui.GetIO();
         io.AddMousePosEvent(start.X, start.Y);
         ConsumerFrame(plugin);

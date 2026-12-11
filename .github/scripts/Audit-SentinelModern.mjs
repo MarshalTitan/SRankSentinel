@@ -7,21 +7,21 @@ const assert = (condition, message) => { if (!condition) throw new Error(message
 const project = read("SRankSentinel.csproj");
 const pin = JSON.parse(read("sentinelcore-packages.json"));
 const locked = JSON.parse(read("packages.lock.json")).dependencies["net10.0-windows7.0"];
-assert(pin.version === "0.4.1.3" && pin.release === "v0.4.1.3" &&
-  pin.commit === "0d59460cc592f1589600e11e4e9e04478667b629", "Wrong Core release pin.");
+assert(pin.version === "0.4.1.6" && pin.release === "v0.4.1.6" &&
+  pin.commit === "2d2ab5eba33542946fd315369ddde90f478c93ec", "Wrong Core release pin.");
 const expected = {
-  "MarshalTitan.SentinelCore": "71ecf832ac9c03d1e709bd84875e6a569abc9a71bc9def9bec11ccb2744a825d",
-  "MarshalTitan.SentinelCore.UI": "e24369d5736eb3c10939de6c1e3f7565c06b34943a98dce4df9ec84a9662189c"
+  "MarshalTitan.SentinelCore": "5bcf091acf0620ab636ecda492d800e545efb99b077b44f5f660c32d6d433a3b",
+  "MarshalTitan.SentinelCore.UI": "60a583c13300c158221203a52de9ba2d9c2201016b4bb1ad164062ffe13e4812"
 };
 assert(pin.packages.length === 2, "Only Core and Core.UI are required.");
 for (const [id, hash] of Object.entries(expected)) {
   const packagePin = pin.packages.find(p => p.id === id);
   assert(packagePin?.sha256 === hash && packagePin.url ===
-    `https://github.com/MarshalTitan/SentinelCore/releases/download/v0.4.1.3/${id}.0.4.1.3.nupkg`,
+    `https://github.com/MarshalTitan/SentinelCore/releases/download/v0.4.1.6/${id}.0.4.1.6.nupkg`,
     `Wrong published package/hash: ${id}`);
-  assert(project.includes(`<PackageReference Include="${id}" Version="[0.4.1.3]" />`),
+  assert(project.includes(`<PackageReference Include="${id}" Version="[0.4.1.6]" />`),
     `Reference must pin exact published version: ${id}`);
-  assert(locked[id]?.resolved === "0.4.1.3" && locked[id]?.requested === "[0.4.1.3, 0.4.1.3]",
+  assert(locked[id]?.resolved === "0.4.1.6" && locked[id]?.requested === "[0.4.1.6, 0.4.1.6]",
     `Dependency lock must pin exact published version: ${id}`);
 }
 assert(!project.includes("SentinelCore.Dalamud") && !project.includes("<ProjectReference"),
@@ -54,8 +54,9 @@ assert(ui.includes("new Vector2(680, 720), ImGuiCond.FirstUseEver") &&
   !ui.includes("SetNextWindowPos") && !ui.includes("NoNav"), "Classic size/position or standard window controls regressed.");
 assert(ui.includes("config.ModernWindowCollapsed ? headerHeight : ModernMinimumWindowSize.Y") &&
   ui.includes("Vector2.Max(new Vector2(480f, 520f), SentinelModernAppLayout.MinimumWindowSize(hasActionDock: true))") &&
-  !/HeaderHeight\s*=|Layout\s*=|AllowStackedNavigation|CompactBreakpoint|IsCompact/.test(ui),
-  "Use Core 0.4.1.3's default non-stacking application layout, with a Core-audited 480x520 expanded minimum.");
+  ui.includes("Layout = SentinelModernAppLayoutOptions.Compact") &&
+  !/HeaderHeight\s*=|AllowStackedNavigation|CompactBreakpoint|IsCompact/.test(ui),
+  "Use Core 0.4.1.6's default non-stacking application layout, with a Core-audited 480x520 expanded minimum.");
 for (const helper of ["DrawEnabledControl", "DrawExpansionControls", "DrawDistanceControls",
   "DrawRecoveryControls"]) {
   assert(ui.split(helper + "();").length >= 3, `Themes must share ${helper}`);
@@ -73,10 +74,8 @@ assert(ui.includes('"Plugins", FontAwesomeIcon.Plug') && ui.includes('"History",
   ui.includes('new Vector2(170f, 34f) * ImGuiHelpers.GlobalScale'),
   "Keep the ecosystem Plug icon, existing History icon, and compact Classic button.");
 const companionPages = read("Plugin.CompanionPages.cs");
-assert(companionPages.includes('SentinelModernGlassCard.Begin("Companion."') &&
-  companionPages.includes('loaded ? SentinelModernPillTone.Enabled') &&
-  companionPages.includes('optional || companion.AlertProvider ? SentinelModernPillTone.Neutral') &&
-  companionPages.includes('Accent = colour, AccentStrength = 0.65f') &&
+assert(companionPages.includes("SentinelStatusCard.Draw(companion.Name") &&
+  companionPages.includes("loaded ? SentinelCardTone.Enabled : SentinelCardTone.Neutral") &&
   ui.includes('"Theme", FontAwesomeIcon.Palette') &&
   companionPages.includes('"History.Clear", "Clear history"') && companionPages.includes('ObserveHistory(History.ClearAll)') &&
   companionPages.includes('History.VisibleReports()') && !companionPages.includes('TAGGED + CREDIT CONFIRMED') &&
@@ -869,6 +868,11 @@ for (const [path, expectedHash] of Object.entries(baseline.sha256)) {
     source = source.replace(reviewedChange, baselineText);
   }
   if (path === "Plugin.cs") {
+    const crestArgument = "        IPlayerState playerState,\n        ITextureProvider textures)";
+    const crestWiring = '        pluginCrest = new SentinelCore.UI.SentinelPluginCrest(textures, Path.Combine(Path.GetDirectoryName(typeof(Plugin).Assembly.Location)!, "images", "icon.png"));\n';
+    assert(source.split(crestArgument).length === 2 && source.split(crestWiring).length === 2,
+      "Expected exactly one bundled-crest constructor integration.");
+    source = source.replace(crestArgument, "        IPlayerState playerState)").replace(crestWiring, "");
     // Only constructor/teardown access-boundary hooks; no hunt implementation changes.
     source = source.replace("        IPluginLog pluginLog,\n        IPlayerState playerState)", "        IPluginLog pluginLog)");
     for (const hook of ["        RegisterRemoteRecovery(playerState);\n", "        DisposeRemoteRecovery();\n"]) {
@@ -899,4 +903,4 @@ for (const workflow of ["build.yml", "release.yml"]) {
     assert(content.includes(check), `${workflow} must enforce ${check}`);
   }
 }
-console.log("Sentinel Modern 2 audit passed: exact Core 0.4.1.3 packages, shared UI, passive history hooks, and baseline hunt sources after removing exact reviewed travel changes.");
+console.log("Sentinel Modern 2 audit passed: exact Core 0.4.1.6 packages, shared UI, passive history hooks, and baseline hunt sources after removing exact reviewed travel changes.");

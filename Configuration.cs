@@ -8,6 +8,8 @@ public sealed class Configuration : IPluginConfiguration
 {
     public int Version { get; set; } = 16;
     // Presentation only. Existing installs explicitly migrate to Classic.
+    public float WindowOpacity { get; set; } = 1f;
+
     public int WindowTheme { get; set; }
     public int WindowPage { get; set; }
     // Custom Modern header state only; Classic retains native ImGui collapse behavior.

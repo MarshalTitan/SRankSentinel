@@ -111,113 +111,54 @@ public sealed partial class Plugin
 
     private void DrawCompanionCard(CompanionPlugin companion, IExposedPlugin? plugin)
     {
-        var scale = ImGuiHelpers.GlobalScale;
         var loaded = plugin?.IsLoaded == true;
-        var optional = companion.CombatRole is not null && !config.FullCombatAssist;
-        var colour = SentinelModernStatusPill.ResolveColour(new("Plugin", loaded ? SentinelModernPillTone.Enabled
-            : optional || companion.AlertProvider ? SentinelModernPillTone.Neutral : SentinelModernPillTone.Error));
-        var requirement = new SentinelModernStatusPillOptions(
-            companion.CombatRole is { } role ? "OPTIONAL · " + role : companion.Required ? "REQUIRED" : "ALERT PROVIDER",
-            SentinelModernPillTone.Accent);
-        var description = companion.Setup;
-        if (companion.CombatRole is not null && plugin is not null)
-            description += "\n" + (loaded ? combatCardDetails?.GetValueOrDefault(companion.Name) ?? "Checking readiness" : "Installed but disabled");
-        var controlWidth = (loaded && !plugin!.HasConfigUi ? 110f : 182f) * scale;
-        // Consumer content uses native table columns; Core still owns the card, tint, pills, and controls.
-        var available = ImGui.GetContentRegionAvail().X - (24f + 28f) * scale;
-        var stackActions = available - controlWidth - 6f * ImGui.GetStyle().CellPadding.X < 180f * scale;
-        var textWidth = MathF.Max(1f, available - (stackActions
-            ? 4f * ImGui.GetStyle().CellPadding.X : controlWidth + 6f * ImGui.GetStyle().CellPadding.X));
-        var badgeSize = SentinelModernStatusPill.Measure(requirement, scale);
-        var inlineBadge = ImGui.CalcTextSize(companion.Name).X + ImGui.GetStyle().ItemSpacing.X + badgeSize.X <= textWidth;
-        var titleHeight = inlineBadge ? MathF.Max(ImGui.GetTextLineHeight(), badgeSize.Y)
-            : ImGui.GetTextLineHeightWithSpacing() + badgeSize.Y;
-        var contentHeight = titleHeight + ImGui.GetStyle().ItemSpacing.Y + ImGui.CalcTextSize(description, false, textWidth).Y;
-        var height = MathF.Max(30f * scale, contentHeight) + 20f * scale + 2f * ImGui.GetStyle().CellPadding.Y
-            + (stackActions ? 30f * scale + ImGui.GetStyle().ItemSpacing.Y : 0f);
-        using var card = SentinelModernGlassCard.Begin("Companion." + companion.Name,
-            new SentinelModernGlassCardOptions
-            {
-                Size = new Vector2(0f, height / scale), Padding = new Vector2(12f, 10f),
-                Accent = colour, AccentStrength = 0.65f,
-            }, scale);
-        if (!card.IsVisible || !ImGui.BeginTable("##CompanionContent", stackActions ? 2 : 3, ImGuiTableFlags.SizingStretchProp)) return;
-        try
+        var incompatible = plugin is not null && (plugin.IsOutdated || plugin.IsBanned || plugin.IsDecommissioned);
+        var status = incompatible ? "INCOMPATIBLE" : loaded ? "LOADED" : plugin is null ? "NOT INSTALLED" : "DISABLED";
+        var reason = plugin is not null && !loaded ? CompanionPluginActivation.UnavailableReason(plugin) : null;
+        var readiness = companion.CombatRole is not null && loaded
+            ? combatCardDetails?.GetValueOrDefault(companion.Name) ?? "Checking readiness"
+            : "Readiness depends on the selected mode and available IPC";
+        var requirement = companion.CombatRole is { } role ? "Optional: " + role
+            : companion.Required ? "Required for this mode" : "Alert provider";
+        var details = new List<string> { requirement, readiness };
+        if (plugin is not null)
         {
-            ImGui.TableSetupColumn("Status", ImGuiTableColumnFlags.WidthFixed, 28f * scale);
-            ImGui.TableSetupColumn("Plugin", ImGuiTableColumnFlags.WidthStretch);
-            if (!stackActions) ImGui.TableSetupColumn("Actions", ImGuiTableColumnFlags.WidthFixed, controlWidth);
-            ImGui.TableNextColumn();
-            ImGui.SetCursorPosY(ImGui.GetCursorPosY() + MathF.Max(0f, (contentHeight - 26f * scale) / 2f));
-            var glyph = (loaded ? FontAwesomeIcon.CheckCircle : FontAwesomeIcon.TimesCircle).ToIconString();
-            ImGui.PushFont(modernIconFont());
-            try
-            {
-                ImGui.GetWindowDrawList().AddText(ImGui.GetFont(), 26f * scale, ImGui.GetCursorScreenPos(),
-                    ImGui.ColorConvertFloat4ToU32(colour), glyph);
-            }
-            finally { ImGui.PopFont(); }
-            ImGui.Dummy(new Vector2(26f) * scale);
-            ImGui.TableNextColumn();
-            ImGui.TextUnformatted(companion.Name);
-            if (inlineBadge) ImGui.SameLine();
-            SentinelModernStatusPill.Draw(requirement, modernShell.Motion, scale);
-            ImGui.PushTextWrapPos(0f);
-            try { SentinelModernActionDock.Status(description); }
-            finally { ImGui.PopTextWrapPos(); }
-            if (!stackActions)
-            {
-                ImGui.TableNextColumn();
-                ImGui.SetCursorPosY(ImGui.GetCursorPosY() + MathF.Max(0f, (contentHeight - 30f * scale) / 2f));
-                DrawCompanionActions(companion, plugin);
-            }
+            details.Add("Installed version: " + plugin.Version);
+            if (reason is not null) details.Add(reason);
         }
-        finally { ImGui.EndTable(); }
-        if (stackActions) DrawCompanionActions(companion, plugin);
-    }
 
-    private void DrawCompanionActions(CompanionPlugin companion, IExposedPlugin? plugin)
-    {
-        if (plugin?.IsLoaded == true)
+        SentinelCardAction? action;
+        SentinelCardAction? installer = new("Installer", true, () => pi?.OpenPluginInstallerTo(searchText: companion.Name));
+        if (loaded)
         {
-            SentinelModernStatusPill.Draw(new("ENABLED", SentinelModernPillTone.Enabled), modernShell.Motion, ImGuiHelpers.GlobalScale);
-            if (plugin.HasConfigUi)
+            action = plugin!.HasConfigUi ? new("Open settings", true, () =>
             {
-                ImGui.SameLine();
-                if (CompanionButton(companion.Name + ".Settings", "Settings", 78f))
+                try { plugin.OpenConfigUi(); }
+                catch (Exception exception)
                 {
-                    try { plugin.OpenConfigUi(); }
-                    catch (Exception exception) { companionEnableStatus = $"Could not open {companion.Name} settings: {exception.Message}"; }
+                    companionEnableStatus = $"Could not open {companion.Name} settings: {exception.Message}";
                 }
-            }
-            return;
+            }) : null;
+            installer = null;
         }
-        if (plugin is null)
+        else if (plugin is not null)
         {
-            var optional = companion.AlertProvider || (companion.CombatRole is not null && !config.FullCombatAssist);
-            SentinelModernStatusPill.Draw(new("MISSING", optional ? SentinelModernPillTone.Neutral : SentinelModernPillTone.Warning), modernShell.Motion, ImGuiHelpers.GlobalScale);
-            ImGui.SameLine();
+            action = new("Enable", reason is null && companionEnableTask is null, () =>
+            {
+                companionEnableName = companion.Name;
+                companionEnableStatus = $"Enabling {companion.Name}...";
+                companionEnableTask = Task.Run(() => CompanionPluginActivation.EnableAsync(plugin));
+            });
         }
         else
         {
-            var reason = CompanionPluginActivation.UnavailableReason(plugin);
-            ImGui.BeginDisabled(reason is not null || companionEnableTask is not null);
-            try
-            {
-                if (CompanionButton(companion.Name + ".Enable", "Enable", 78f))
-                {
-                    companionEnableName = companion.Name;
-                    companionEnableStatus = $"Enabling {companion.Name}...";
-                    companionEnableTask = Task.Run(() => CompanionPluginActivation.EnableAsync(plugin));
-                }
-            }
-            finally { ImGui.EndDisabled(); }
-            if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-                ImGui.SetTooltip(reason ?? "Enable this installed plugin.");
-            ImGui.SameLine();
+            action = installer;
+            installer = null;
         }
-        if (CompanionButton(companion.Name + ".Installer", "Installer", 78f))
-            pi?.OpenPluginInstallerTo(searchText: companion.Name);
+
+        SentinelStatusCard.Draw(companion.Name, companion.Name, status,
+            incompatible ? SentinelCardTone.Error : loaded ? SentinelCardTone.Enabled : SentinelCardTone.Neutral, ImGuiHelpers.GlobalScale,
+            companion.Setup, details, action, installer);
     }
 
     private static bool CompanionButton(string id, string label, float width) =>

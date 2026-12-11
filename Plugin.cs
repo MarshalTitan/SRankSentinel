@@ -331,9 +331,11 @@ public sealed partial class Plugin : IDalamudPlugin
         IPartyList partyList,
         ITargetManager targetManager,
         IPluginLog pluginLog,
-        IPlayerState playerState)
+        IPlayerState playerState,
+        ITextureProvider textures)
     {
         pi = pluginInterface;
+        pluginCrest = new SentinelCore.UI.SentinelPluginCrest(textures, Path.Combine(Path.GetDirectoryName(typeof(Plugin).Assembly.Location)!, "images", "icon.png"));
         commands = commandManager;
         this.clientState = clientState;
         this.condition = condition;
