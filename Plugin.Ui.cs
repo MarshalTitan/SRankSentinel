@@ -57,6 +57,7 @@ public sealed partial class Plugin
                 ? SentinelModernWindowChrome.UseCustomHeader(ImGuiWindowFlags.None)
                 : ImGuiWindowFlags.None;
             SentinelWindowOpacity.Prepare(config.WindowOpacity, modernUiFrame);
+            using var classicOpacity = SentinelWindowOpacity.PushForeground(modernUiFrame ? 1f : config.WindowOpacity);
             var visible = ImGui.Begin(ConfigurationWindowId, ref configOpen, flags);
             try
             {
@@ -161,7 +162,7 @@ public sealed partial class Plugin
             DrawIcon = context =>
             {
                 DrawModernIcon(icon, context.DrawList, context.Minimum, context.Maximum,
-                    ImGui.ColorConvertFloat4ToU32(context.Colour));
+                    ImGui.GetColorU32(context.Colour));
                 if (ImGui.GetIO().NavVisible && ImGui.IsItemFocused() && !ImGui.IsItemHovered())
                     SentinelModernNavigationPresentation.Tooltip(label, ImGuiHelpers.GlobalScale, besideItem: true);
             },
