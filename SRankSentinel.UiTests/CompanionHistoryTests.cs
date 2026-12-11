@@ -293,7 +293,7 @@ internal static partial class Program
         });
     }
 
-    private static void TestCompanionCardLayout()
+    private static unsafe void TestCompanionCardLayout()
     {
         foreach (var scale in new[] { 1f, 1.5f, 2f })
         foreach (var size in new[] { new Vector2(480, 520), new Vector2(620, 520) })
@@ -315,13 +315,24 @@ internal static partial class Program
             SetField(plugin, "pi", pi);
             LoadWindowPlacement(size * scale);
             for (var frame = 0; frame < 20; frame++) ConsumerFrame(plugin);
-            foreach (var companion in CompanionPlugins.All)
+            var page = FindWindow(Plugin.ConfigurationWindowId, "##Modern2Page");
+            Check(page.ContentSize.X <= page.Size.X + 1f && !page.ScrollbarX,
+                $"Companion page overflow at {size.X}/{scale}/{state}.");
+            var background = state == "loaded"
+                ? Vector4.Lerp(SentinelModernPalette.Surface, new(0.40f, 0.80f, 0.57f, 1f), 0.13f)
+                : SentinelModernPalette.Surface;
+            var expected = ImGui.ColorConvertFloat4ToU32(background);
+            var vertices = page.DrawList.VtxBuffer;
+            var coloured = 0;
+            for (var index = 0; index < vertices.Size; index++)
             {
-                var card = FindWindow(Plugin.ConfigurationWindowId, "Companion." + companion.Name + "_");
-                Check(card.DC.CursorMaxPos.X <= card.Pos.X + card.Size.X + 1f &&
-                    card.DC.CursorMaxPos.Y <= card.Pos.Y + card.Size.Y + 1f && !card.ScrollbarX && !card.ScrollbarY,
-                    $"Plugin card actions overflow at {scale}/{state}/{companion.Name}.");
+                var vertex = vertices[index];
+                if (vertex.Col != expected) continue;
+                coloured++;
+                Check(vertex.Pos.X >= page.Pos.X - 1f && vertex.Pos.X <= page.Pos.X + page.Size.X + 1f,
+                    $"Status card leaves the page at {size.X}/{scale}/{state}.");
             }
+            Check(coloured >= 16, $"No status-dependent card fill at {size.X}/{scale}/{state}.");
         });
     }
 
@@ -636,6 +647,7 @@ public class ExposedPluginFixture : DispatchProxy
     {
         "get_InternalName" => InternalName,
         "get_Name" => InternalName,
+        "get_Version" => new Version(1, 0, 0, 0),
         "get_IsLoaded" => IsLoaded,
         "get_IsOutdated" => IsOutdated,
         "get_HasConfigUi" => HasConfigUi,

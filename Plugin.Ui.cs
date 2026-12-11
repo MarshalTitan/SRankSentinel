@@ -25,6 +25,8 @@ public sealed partial class Plugin
     private Vector2 modernFrameWindowSize;
     private Vector2? pendingModernSize;
     private bool modernUiFrame;
+    private readonly SentinelPluginCrest? pluginCrest;
+    private SentinelWindowOpacity Opacity => new(config.WindowOpacity, value => config.WindowOpacity = value, config.Save);
 
     private void DrawUi()
     {
@@ -39,7 +41,7 @@ public sealed partial class Plugin
         {
             if (modernUiFrame)
             {
-                var headerHeight = SentinelModernAppLayoutOptions.Default.HeaderHeight;
+                var headerHeight = SentinelModernAppLayoutOptions.Compact.HeaderHeight;
                 ImGui.SetNextWindowSizeConstraints(new Vector2(ModernMinimumWindowSize.X,
                         config.ModernWindowCollapsed ? headerHeight : ModernMinimumWindowSize.Y) * scale,
                     new Vector2(float.MaxValue, config.ModernWindowCollapsed ? headerHeight * scale : float.MaxValue));
@@ -54,6 +56,7 @@ public sealed partial class Plugin
             var flags = modernUiFrame
                 ? SentinelModernWindowChrome.UseCustomHeader(ImGuiWindowFlags.None)
                 : ImGuiWindowFlags.None;
+            SentinelWindowOpacity.Prepare(config.WindowOpacity, modernUiFrame);
             var visible = ImGui.Begin(ConfigurationWindowId, ref configOpen, flags);
             try
             {
@@ -76,8 +79,10 @@ public sealed partial class Plugin
                             ContextLabel = ModernPageLabel((ConfigurationPage)config.WindowPage),
                             Status = new SentinelModernStatusPillOptions(config.Enabled ? "ENABLED" : "DISABLED",
                                 config.Enabled ? SentinelModernPillTone.Enabled : SentinelModernPillTone.Neutral),
-                            DrawPluginIcon = context => DrawModernIcon(FontAwesomeIcon.Crosshairs, context.DrawList,
-                                context.Minimum, context.Maximum, ImGui.GetColorU32(ImGuiCol.Text)),
+                            DrawPluginIcon = DrawWindowCrest,
+                            WindowOpacity = Opacity,
+                            CanvasOpacity = SentinelWindowOpacity.Normalize(config.WindowOpacity),
+                            Layout = SentinelModernAppLayoutOptions.Compact,
                             SurfaceStyle = SentinelModernAppSurfaceStyle.Unified,
                             AmbientIntensity = 0.9f,
                             EnableWindowDragging = true,
@@ -106,8 +111,18 @@ public sealed partial class Plugin
         }
     }
 
+    private void DrawWindowCrest(SentinelModernIconDrawContext context)
+    {
+        if (pluginCrest is null) DrawDefaultCrest(context);
+        else pluginCrest.Draw(context, DrawDefaultCrest);
+    }
+
+    private void DrawDefaultCrest(SentinelModernIconDrawContext context)
+        => DrawModernIcon(FontAwesomeIcon.Crosshairs, context.DrawList, context.Minimum, context.Maximum, ImGui.GetColorU32(ImGuiCol.Text));
+
     private void DrawClassicUi()
     {
+        Opacity.DrawClassic(ImGuiHelpers.GlobalScale);
         DrawEnabledControl();
         ImGui.Separator();
         DrawHuntStatus();
@@ -234,7 +249,7 @@ public sealed partial class Plugin
             config.ModernExpandedWidth = modernFrameWindowSize.X / scale;
             config.ModernExpandedHeight = modernFrameWindowSize.Y / scale;
             pendingModernSize = new Vector2(modernFrameWindowSize.X,
-                SentinelModernAppLayoutOptions.Default.HeaderHeight * scale);
+                SentinelModernAppLayoutOptions.Compact.HeaderHeight * scale);
         }
         config.ModernWindowCollapsed = !config.ModernWindowCollapsed;
         config.Save();
@@ -299,9 +314,9 @@ public sealed partial class Plugin
         DrawBoolean("Evercold", ref evercold);
         ImGui.EndDisabled();
         if (modernUiFrame)
-            ImGui.TextWrapped("Future placeholder — hunt data not available");
+            ImGui.TextWrapped("Future placeholder - hunt data not available");
         else
-            ImGui.TextWrapped("Future placeholder — hunt data not available");
+            ImGui.TextWrapped("Future placeholder - hunt data not available");
         if (expansionChanged)
         {
             RemoveDisabledQueuedAlerts();
@@ -379,14 +394,14 @@ public sealed partial class Plugin
         if (!modernUiFrame)
             ImGui.TextWrapped("Behavior profiles are independent from the expansion hunting checkboxes.");
         DrawDistanceProfile(
-            "Close-safe profile — Centurio + Shadowbringers",
+            "Close-safe profile - Centurio + Shadowbringers",
             "close-safe",
             config.CloseSafeProfile,
             5f,
             5f,
             5f);
         DrawDistanceProfile(
-            "Proximity-sensitive profile — Endwalker + Dawntrail (Evercold future)",
+            "Proximity-sensitive profile - Endwalker + Dawntrail (Evercold future)",
             "proximity-sensitive",
             config.ProximitySensitiveProfile,
             20f,
