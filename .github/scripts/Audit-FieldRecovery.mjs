@@ -12,7 +12,7 @@ const policy = readFileSync(policyPath, "utf8");
 const project = readFileSync(projectPath, "utf8");
 
 const required = [
-  [project, "<Version>0.7.81.0</Version>"],
+  [project, "<Version>0.7.82.0</Version>"],
   [plugin, "tagCycle.TryLatch"],
   [plugin, "BeginTagRequiredRecovery"],
   [plugin, "parking is suspended until the current checkpoint is confirmed"],
@@ -22,7 +22,7 @@ const required = [
   [combat, "TryDeclineRaise"],
   [plugin, "TickIncidentalCombatFallback"],
   [combat, "TryBasicWarTrashAction"],
-  [plugin, "remained unresolved—not confirmed dead"],
+  [plugin, "remained unresolved-not confirmed dead"],
   [plugin, "TryPrepareApproximateAlertFlight"],
   [plugin, "Parking deviates from configured preference"],
   [policy, "LocateRecoveryAction.AbandonUnresolved"],
