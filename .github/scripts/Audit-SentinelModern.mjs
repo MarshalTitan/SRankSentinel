@@ -869,7 +869,7 @@ for (const [path, expectedHash] of Object.entries(baseline.sha256)) {
   }
   if (path === "Plugin.cs") {
     const crestArgument = "        IPlayerState playerState,\n        ITextureProvider textures)";
-    const crestWiring = '        pluginCrest = new SentinelCore.UI.SentinelPluginCrest(textures, Path.Combine(Path.GetDirectoryName(typeof(Plugin).Assembly.Location)!, "images", "icon.png"));\n';
+    const crestWiring = "        var pluginDirectory = pluginInterface.AssemblyLocation?.DirectoryName;\n        pluginCrest = new SentinelCore.UI.SentinelPluginCrest(textures, pluginDirectory is null ? string.Empty : Path.Combine(pluginDirectory, \"images\", \"icon.png\"));\n";
     assert(source.split(crestArgument).length === 2 && source.split(crestWiring).length === 2,
       "Expected exactly one bundled-crest constructor integration.");
     source = source.replace(crestArgument, "        IPlayerState playerState)").replace(crestWiring, "");
