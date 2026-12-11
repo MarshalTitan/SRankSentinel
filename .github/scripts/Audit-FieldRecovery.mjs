@@ -22,7 +22,7 @@ const required = [
   [combat, "TryDeclineRaise"],
   [plugin, "TickIncidentalCombatFallback"],
   [combat, "TryBasicWarTrashAction"],
-  [plugin, "remained unresolved-not confirmed dead"],
+  [plugin, "remained unresolved—not confirmed dead"],
   [plugin, "TryPrepareApproximateAlertFlight"],
   [plugin, "Parking deviates from configured preference"],
   [policy, "LocateRecoveryAction.AbandonUnresolved"],

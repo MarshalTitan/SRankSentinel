@@ -231,7 +231,7 @@ public sealed partial class Plugin
     private static void DrawSpawnActivity(IReadOnlyList<HuntHistoryEntry> entries, DateTime today)
     {
         var days = HuntHistoryActivity.BuildWeek(entries, today);
-        const string title = "Spawned / tagged � last 7 days", untagged = "Untagged", tagged = "Tagged";
+        const string title = "Spawned / tagged · last 7 days", untagged = "Untagged", tagged = "Tagged";
         var scale = ImGuiHelpers.GlobalScale;
         var padding = new Vector2(14f, 12f);
         var width = MathF.Max(1f, ImGui.GetContentRegionAvail().X - 2f * padding.X * scale);
@@ -284,13 +284,13 @@ public sealed partial class Plugin
                 var outcome = entry.CreditedAtUtc is not null ? "CREDIT" : entry.TaggedAtUtc is not null ? "TAGGED"
                     : entry.KilledAtUtc is not null ? "KILLED" : "REPORTED";
                 var detail =
-                    $"{entry.Source} � {(entry.CreditedAtUtc is not null ? "Credit confirmed" : entry.KilledAtUtc is not null
+                    $"{entry.Source} · {(entry.CreditedAtUtc is not null ? "Credit confirmed" : entry.KilledAtUtc is not null
                         ? entry.TaggedAtUtc is null ? "Killed; no tag recorded" : "Tagged; credit unconfirmed"
                         : entry.TaggedAtUtc is not null ? "Tag confirmed" : "Spawn reported")}";
-                if (entry.CreditedAtUtc is not null) detail += $" � Reward: {entry.Reward}";
+                if (entry.CreditedAtUtc is not null) detail += $" · Reward: {entry.Reward}";
                 DrawSettingsRow("History.Spawn." + entry.Id,
-                    $"{entry.Rank} � {entry.CreatureName}",
-                    $"{timestamp.ToLocalTime():MMM d, HH:mm} � {entry.World} � {zone ?? $"Territory {entry.TerritoryId}"}{entry.InstanceLabel}\n{detail}",
+                    $"{entry.Rank} · {entry.CreatureName}",
+                    $"{timestamp.ToLocalTime():MMM d, HH:mm} · {entry.World} · {zone ?? $"Territory {entry.TerritoryId}"}{entry.InstanceLabel}\n{detail}",
                     () => SentinelModernStatusPill.Draw(new(outcome,
                         entry.CreditedAtUtc is not null ? SentinelModernPillTone.Enabled : SentinelModernPillTone.Neutral),
                         modernShell.Motion, ImGuiHelpers.GlobalScale), 128f, ImGuiHelpers.GlobalScale);

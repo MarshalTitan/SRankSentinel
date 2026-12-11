@@ -314,9 +314,9 @@ public sealed partial class Plugin
         DrawBoolean("Evercold", ref evercold);
         ImGui.EndDisabled();
         if (modernUiFrame)
-            ImGui.TextWrapped("Future placeholder - hunt data not available");
+            ImGui.TextWrapped("Future placeholder — hunt data not available");
         else
-            ImGui.TextWrapped("Future placeholder - hunt data not available");
+            ImGui.TextWrapped("Future placeholder — hunt data not available");
         if (expansionChanged)
         {
             RemoveDisabledQueuedAlerts();
@@ -394,14 +394,14 @@ public sealed partial class Plugin
         if (!modernUiFrame)
             ImGui.TextWrapped("Behavior profiles are independent from the expansion hunting checkboxes.");
         DrawDistanceProfile(
-            "Close-safe profile - Centurio + Shadowbringers",
+            "Close-safe profile — Centurio + Shadowbringers",
             "close-safe",
             config.CloseSafeProfile,
             5f,
             5f,
             5f);
         DrawDistanceProfile(
-            "Proximity-sensitive profile - Endwalker + Dawntrail (Evercold future)",
+            "Proximity-sensitive profile — Endwalker + Dawntrail (Evercold future)",
             "proximity-sensitive",
             config.ProximitySensitiveProfile,
             20f,
