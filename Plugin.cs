@@ -336,7 +336,7 @@ public sealed partial class Plugin : IDalamudPlugin
     {
         pi = pluginInterface;
         var pluginDirectory = pluginInterface.AssemblyLocation?.DirectoryName;
-        pluginCrest = new SentinelCore.UI.SentinelPluginCrest(textures, pluginDirectory is null ? string.Empty : Path.Combine(pluginDirectory, "images", "icon.png"));
+        pluginCrest = new SentinelCore.UI.SentinelPluginCrest(textures, pluginDirectory is null ? string.Empty : Path.Combine(pluginDirectory, "assets", "icon.png"));
         commands = commandManager;
         this.clientState = clientState;
         this.condition = condition;
