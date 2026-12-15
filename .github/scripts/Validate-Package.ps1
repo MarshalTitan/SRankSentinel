@@ -36,6 +36,15 @@ try {
         }
     }
 
+    # The runtime loads the same local asset advertised by the installer.
+    $crest = Join-Path $staging 'assets/icon.png'
+    $sourceCrest = Join-Path $PSScriptRoot '../../assets/icon.png'
+    if (-not (Test-Path -LiteralPath $crest -PathType Leaf) -or
+        (Get-FileHash -LiteralPath $crest -Algorithm SHA256).Hash -ne
+        (Get-FileHash -LiteralPath $sourceCrest -Algorithm SHA256).Hash) {
+        throw 'The package must contain the original S Rank crest at assets/icon.png.'
+    }
+
     $nestedZip = Get-ChildItem -LiteralPath $staging -Recurse -File -Filter '*.zip' | Select-Object -First 1
     if ($null -ne $nestedZip) {
         throw "Package contains an unexpected nested ZIP: $($nestedZip.FullName)"
