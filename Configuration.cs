@@ -300,9 +300,7 @@ public sealed class Configuration : IPluginConfiguration
 
     internal HuntBehaviorProfile GetBehaviorProfile(SupportedExpansion expansion) => expansion switch
     {
-        SupportedExpansion.Endwalker => HuntBehaviorProfile.ProximitySensitive,
-        SupportedExpansion.Dawntrail => HuntBehaviorProfile.ProximitySensitive,
-        SupportedExpansion.Evercold => HuntBehaviorProfile.ProximitySensitive,
+        SupportedExpansion.Dawntrail or SupportedExpansion.Evercold => HuntBehaviorProfile.ProximitySensitive,
         _ => HuntBehaviorProfile.CloseSafe,
     };
 
