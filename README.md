@@ -5,7 +5,7 @@ S Rank Sentinel is a standalone Dalamud S-rank orchestrator. HuntAlerts and Sona
 ## Workflow
 
 1. Listen for HuntAlerts IPC reports and Sonar chat/map-link reports. Both production sources remain enabled so the first valid same-region S-rank report can activate or enrich the same deduplicated hunt.
-2. Apply Sentinel's configurable expansion gate before queueing, reset, World Visit, or territory teleport. Centurio (ARR/HW/SB), Shadowbringers, Endwalker, and Dawntrail can be enabled independently; disabled-expansion alerts are ignored locally regardless of the source's website/UI filters. Evercold is reserved as a disabled future placeholder until hunt data exists.
+2. Apply Sentinel's configurable expansion gate before queueing, reset, World Visit, or territory teleport. Centurio (ARR/HW/SB), Shadowbringers, Endwalker, and Dawntrail can be enabled independently; disabled-expansion alerts are ignored locally regardless of the source's website/UI filters. The Evercold toggle stays disabled pending hunt data.
 3. Convert the supplied map coordinates to a local game-world destination and retain it across World Visit, teleport, zoning, and instance transitions. This feeds vnavmesh directly and is never a direct player-position write.
 4. Reconcile HuntAlerts and Sonar reports into one alert identity rather than creating duplicates when both providers report the same mark.
 5. Reject cross-region or coordinate-less alerts, deduplicate eligible alerts by world + territory + instance + mark, and persist the ordered queue without interrupting the active hunt. Matching positive HuntAlerts or Sonar `was killed at`/`was just killed` reports—including Sonar's `@Territory <X,Y> @World` format—invalidate the active/queued entry on the reported World; historical deaths older than the freshness window cannot invalidate a newer spawn.
@@ -39,8 +39,8 @@ Sentinel waits through combat, loading, fishing and duties. It makes at most two
 - Safe parking clearance: **35y** plus player/mark hitboxes
 - Emergency clearance: **35y** plus player/mark hitboxes
 - Engagement gate: mark reports **in combat** and is **<=95% HP**
-- Expansion checkboxes and distance-profile assignment are independent. Centurio and Shadowbringers currently share the **Close-safe** behavior profile; Endwalker and Dawntrail share the **Proximity-sensitive** profile. Evercold remains disabled but is reserved for the proximity-sensitive profile when support arrives.
-- Each behavior profile stores its own initial stop, safe clearance, emergency clearance, and HP gate. Existing settings migrate into the corresponding shared profiles without lowering valid saved clearances.
+- Expansion checkboxes and distance-profile assignment are independent. Centurio, Shadowbringers, and Endwalker share **Close-safe**. Dawntrail and Evercold use **Proximity-sensitive**.
+- Each behavior profile stores its own initial stop, safe clearance, emergency clearance, and HP gate. Endwalker uses the saved Close-safe values immediately on upgrade.
 - Close-safe ranges are **5–35y** for initial stop, safe clearance, and emergency clearance. Proximity-sensitive ranges are **20–35y** initial stop, **20–35y** safe clearance, and **15–35y** emergency clearance. Yard values use one-yard increments and HP gates are displayed as percentages.
 - Emergency clearance is constrained to the selected profile's safe parking clearance, so it cannot be configured to exceed the normal waiting radius.
 - Ranged tag action: always selected automatically from the current combat job and adjusted for learned upgrades; no user-facing selector is needed

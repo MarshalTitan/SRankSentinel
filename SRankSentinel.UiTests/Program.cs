@@ -37,6 +37,7 @@ internal static partial class Program
             Test("mounted, flying and casting guards bypass both summon actions", TestMountGuards);
             Test("per-character mount selection survives reload and temporary data loss", TestMountPreferences);
             Test("collapsed cards, reports and anchored Recovery fit text/UI scales", TestCollapsiblePageLayout);
+            Test("Endwalker uses Close-safe independently of expansion hunting toggles", TestDistanceProfileAssignments);
             Test("v15 migration preserves all hunt values, credentials, and queues", TestLegacyMigration);
             Test("Modern choice and selected page survive save/load", TestThemeRoundTrip);
             Test("merged pages migrate to Main without changing theme or hunt settings", TestMergedPageSelection);
@@ -121,6 +122,32 @@ internal static partial class Program
         snapshot.Remove("ModernExpandedWidth");
         snapshot.Remove("ModernExpandedHeight");
         return snapshot;
+    }
+
+    private static void TestDistanceProfileAssignments()
+    {
+        var config = new Configuration
+        {
+            EnableEndwalker = false, EnableShadowbringers = true, EnableEvercold = true,
+            CloseSafeProfile = new() { FlagApproachDistance = 13, WaitingDistance = 9, EmergencyDistance = 5, EngageHpPercent = 95 },
+            ProximitySensitiveProfile = new() { FlagApproachDistance = 24, WaitingDistance = 20, EmergencyDistance = 18, EngageHpPercent = 90 },
+        };
+        var saved = JsonSerializer.Serialize(config);
+        var loaded = JsonSerializer.Deserialize<Configuration>(saved)!;
+        foreach (var territory in new uint[] { 956, 957, 958, 959, 960, 961 })
+        {
+            var expansion = HuntCatalog.GetExpansion(territory);
+            Check(expansion == SupportedExpansion.Endwalker && loaded.GetDistanceProfile(expansion) == loaded.CloseSafeProfile,
+                $"Endwalker territory {territory} did not use the saved Close-safe profile.");
+        }
+        Check(loaded.GetDistanceProfile(SupportedExpansion.Centurio) == loaded.CloseSafeProfile &&
+            loaded.GetDistanceProfile(SupportedExpansion.Shadowbringers) == loaded.CloseSafeProfile &&
+            loaded.GetDistanceProfile(SupportedExpansion.Dawntrail) == loaded.ProximitySensitiveProfile &&
+            loaded.GetDistanceProfile(SupportedExpansion.Evercold) == loaded.ProximitySensitiveProfile,
+            "An expansion resolved to the wrong shared profile.");
+        Check(!loaded.IsExpansionEnabled(SupportedExpansion.Endwalker) && loaded.IsExpansionEnabled(SupportedExpansion.Shadowbringers) &&
+            !loaded.IsExpansionEnabled(SupportedExpansion.Evercold), "Distance profiles changed expansion eligibility.");
+        Check(JsonNode.DeepEquals(HuntSnapshot(config), HuntSnapshot(loaded)), "Looking up distance profiles changed saved settings.");
     }
 
     private static void TestLegacyMigration()
