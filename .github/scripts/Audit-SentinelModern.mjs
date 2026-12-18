@@ -7,21 +7,21 @@ const assert = (condition, message) => { if (!condition) throw new Error(message
 const project = read("SRankSentinel.csproj");
 const pin = JSON.parse(read("sentinelcore-packages.json"));
 const locked = JSON.parse(read("packages.lock.json")).dependencies["net10.0-windows7.0"];
-assert(pin.version === "0.5.0.1" && pin.release === "v0.5.0.1" &&
-  pin.commit === "ed91774a9e819a29146b9312ca572da0dbb94e4a", "Wrong Core release pin.");
+assert(pin.version === "0.5.1.1" && pin.release === "v0.5.1.1" &&
+  pin.commit === "0900fafbf2caef3ed7ea4178ae0ca53d4258c299", "Wrong Core release pin.");
 const expected = {
-  "MarshalTitan.SentinelCore": "47d93c0cfcbb3d6a68b02ff663cdad1d50cc4b3dcb37717a9044b5c8c258aa92",
-  "MarshalTitan.SentinelCore.UI": "9f81a6f9d04d5b2134125f061049b095ff860050667b2d8e00272a1668565f05"
+  "MarshalTitan.SentinelCore": "a4735c10b2418c97740266ebc77e62e2e40ba01d068721278523a5e5c4b04548",
+  "MarshalTitan.SentinelCore.UI": "9fb097db5cfb4798997a01796ca6fa11e1374a644c31bfb79a9fbb53ef8b48d5"
 };
 assert(pin.packages.length === 2, "Only Core and Core.UI are required.");
 for (const [id, hash] of Object.entries(expected)) {
   const packagePin = pin.packages.find(p => p.id === id);
   assert(packagePin?.sha256 === hash && packagePin.url ===
-    `https://github.com/MarshalTitan/SentinelCore/releases/download/v0.5.0.1/${id}.0.5.0.1.nupkg`,
+    `https://github.com/MarshalTitan/SentinelCore/releases/download/v0.5.1.1/${id}.0.5.1.1.nupkg`,
     `Wrong published package/hash: ${id}`);
-  assert(project.includes(`<PackageReference Include="${id}" Version="[0.5.0.1]" />`),
+  assert(project.includes(`<PackageReference Include="${id}" Version="[0.5.1.1]" />`),
     `Reference must pin exact published version: ${id}`);
-  assert(locked[id]?.resolved === "0.5.0.1" && locked[id]?.requested === "[0.5.0.1, 0.5.0.1]",
+  assert(locked[id]?.resolved === "0.5.1.1" && locked[id]?.requested === "[0.5.1.1, 0.5.1.1]",
     `Dependency lock must pin exact published version: ${id}`);
 }
 assert(!project.includes("SentinelCore.Dalamud") && !project.includes("<ProjectReference"),
@@ -43,6 +43,9 @@ for (const [path, source] of sources) {
     `Local canonical primitive: ${path}`);
 }
 const ui = read("Plugin.Ui.cs") + read("Plugin.UiPresentation.cs");
+assert(ui.includes("ObsidianStyle.Push(config.Design, obsidianFonts)") &&
+  read("Plugin.Obsidian.cs").includes("huntArtwork!.Portrait("),
+  "Scope the entire Obsidian draw pass and use the shared hunt portrait resolver.");
 for (const api of ["PushAppShell", "SentinelModernWindowChrome.UseCustomHeader", "SentinelModernAppShell",
   "SentinelModernNavItem", "SentinelModernGlassCard", "SentinelModernSettingsRow", "SentinelModernSwitch",
   "SentinelModernStatusPillOptions", "SentinelModernAppSurfaceStyle.Unified", "AmbientIntensity = 0.9f"]) {
@@ -56,7 +59,7 @@ assert(ui.includes("config.ModernWindowCollapsed ? headerHeight : ModernMinimumW
   ui.includes("Vector2.Max(new Vector2(480f, 520f), SentinelModernAppLayout.MinimumWindowSize(hasActionDock: true))") &&
   ui.includes("Layout = SentinelModernAppLayoutOptions.Compact") &&
   !/HeaderHeight\s*=|AllowStackedNavigation|CompactBreakpoint|IsCompact/.test(ui),
-  "Use Core 0.5.0.1's default non-stacking application layout, with a Core-audited 480x520 expanded minimum.");
+  "Use Core 0.5.1.1's default non-stacking application layout, with a Core-audited 480x520 expanded minimum.");
 for (const helper of ["DrawEnabledControl", "DrawExpansionControls", "DrawDistanceControls",
   "DrawRecoveryControls"]) {
   assert(ui.split(helper + "();").length >= 3, `Themes must share ${helper}`);
@@ -868,9 +871,12 @@ for (const [path, expectedHash] of Object.entries(baseline.sha256)) {
     source = source.replace(reviewedChange, baselineText);
   }
   if (path === "Plugin.cs") {
-    const modern3 = "        huntArtwork = new SentinelCore.UI.ObsidianArtwork(textures);\n        config = pi.GetPluginConfig() as Configuration ?? new Configuration { WindowTheme = SentinelCore.UI.Obsidian.Theme };";
-    assert(source.split(modern3).length === 2, "Modern 3 must only set the new-install default and attach the existing texture provider.");
+    const modern3 = "        huntArtwork = new SentinelCore.UI.ObsidianArtwork(textures,\n            pluginDirectory is null ? string.Empty : Path.Combine(pluginDirectory, \"Assets\", \"Hunts\", \"manifest.json\"));\n        obsidianFonts = new SentinelCore.UI.ObsidianFonts(pi);\n        config = pi.GetPluginConfig() as Configuration ?? new Configuration { WindowTheme = SentinelCore.UI.Obsidian.Theme };";
+    assert(source.split(modern3).length === 2, "Unexpected changes to the Obsidian art, font or fresh-install setup.");
     source = source.replace(modern3, "        config = pi.GetPluginConfig() as Configuration ?? new Configuration();");
+    const releaseFonts = "        obsidianFonts?.Dispose();\n";
+    assert(source.split(releaseFonts).length === 2, "Release UI fonts exactly once.");
+    source = source.replace(releaseFonts, "");
     const crestArgument = "        IPlayerState playerState,\n        ITextureProvider textures)";
     const crestWiring = "        var pluginDirectory = pluginInterface.AssemblyLocation?.DirectoryName;\n        pluginCrest = new SentinelCore.UI.SentinelPluginCrest(textures, pluginDirectory is null ? string.Empty : Path.Combine(pluginDirectory, \"assets\", \"icon.png\"));\n";
     assert(source.split(crestArgument).length === 2 && source.split(crestWiring).length === 2,
@@ -906,4 +912,4 @@ for (const workflow of ["build.yml", "release.yml"]) {
     assert(content.includes(check), `${workflow} must enforce ${check}`);
   }
 }
-console.log("Sentinel Modern 2 audit passed: exact Core 0.5.0.1 packages, shared UI, passive history hooks, and baseline hunt sources after removing exact reviewed travel changes.");
+console.log("Sentinel Modern 2 audit passed: exact Core 0.5.1.1 packages, shared UI, passive history hooks, and baseline hunt sources after removing exact reviewed travel changes.");

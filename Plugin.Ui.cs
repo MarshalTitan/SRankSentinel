@@ -28,16 +28,21 @@ public sealed partial class Plugin
     private readonly SentinelPluginCrest? pluginCrest;
     private SentinelWindowOpacity Opacity => new(config.WindowOpacity, value => config.WindowOpacity = value, config.Save);
 
+    // Content follows the text scale. Window position and minimize/restore sizes
+    // remain in Dalamud coordinates across theme and text-size changes.
+    private static float ControlScale => ObsidianStyle.Active ? ObsidianStyle.Scale : ImGuiHelpers.GlobalScale;
+
     private void DrawUi()
     {
         if (!configOpen)
             return;
 
         var obsidian = config.WindowTheme == Obsidian.Theme;
+        using var style = obsidian ? ObsidianStyle.Push(config.Design, obsidianFonts) : default;
         modernUiFrame = obsidian || config.WindowTheme == (int)SentinelThemeKind.Modern;
         var scale = ImGuiHelpers.GlobalScale;
         if (modernUiFrame)
-            modernStyle.PushAppShell(scale);
+            modernStyle.PushAppShell(ControlScale);
         try
         {
             if (modernUiFrame)
@@ -237,22 +242,22 @@ public sealed partial class Plugin
                     config.Save();
                 break;
             default:
-                DrawModernMainPage();
+                DrawHuntSettingsPage();
                 break;
         }
     }
 
     private bool DrawBoolean(string label, ref bool value) => modernUiFrame
-        ? SentinelModernSwitch.Draw(label, label, ref value, modernShell.Motion, ImGuiHelpers.GlobalScale)
+        ? SentinelModernSwitch.Draw(label, label, ref value, modernShell.Motion, ControlScale)
         : ImGui.Checkbox(label, ref value);
 
     private bool DrawActionButton(string label, bool danger = false)
     {
         if (!modernUiFrame) return ImGui.Button(label);
         var size = ActionButtonSize(label);
-        var wrapped = WrapSettingsLabel(label, MathF.Max(1f, size.X - 24f * ImGuiHelpers.GlobalScale));
-        return danger ? SentinelModernActionDock.DangerButton(label, wrapped, size, ImGuiHelpers.GlobalScale)
-            : SentinelModernActionDock.PrimaryButton(label, wrapped, size, ImGuiHelpers.GlobalScale);
+        var wrapped = WrapSettingsLabel(label, MathF.Max(1f, size.X - 24f * ControlScale));
+        return danger ? SentinelModernActionDock.DangerButton(label, wrapped, size, ControlScale)
+            : SentinelModernActionDock.PrimaryButton(label, wrapped, size, ControlScale);
     }
 
     private void ToggleModernCollapse()
@@ -433,7 +438,7 @@ public sealed partial class Plugin
         if (modernUiFrame)
         {
             DrawSettingsRow("Freshness", freshnessLabel, null,
-                () => freshnessChanged = ImGui.InputInt("##Value", ref freshnessMinutes), scale: ImGuiHelpers.GlobalScale);
+                () => freshnessChanged = ImGui.InputInt("##Value", ref freshnessMinutes), scale: ControlScale);
         }
         else
         {
@@ -461,7 +466,7 @@ public sealed partial class Plugin
         ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X);
         if (ImGui.Combo("##WindowTheme", ref selected, WindowThemes, WindowThemes.Length))
             SetWindowTheme(selected);
-        ImGui.TextWrapped("Classic uses the compact one-page layout. Sentinel Modern groups the same settings into pages.");
+        ImGui.TextWrapped("Classic keeps all settings on one page. Modern 2 and Obsidian use separate pages.");
     }
 
     private void SetWindowTheme(int selected)
@@ -515,9 +520,24 @@ public sealed partial class Plugin
         if (modernUiFrame)
         {
             var changed = false;
-            DrawSettingsRow(label, label.Split("##", 2)[0], null,
-                () => changed = ImGui.SliderFloat("##Value", ref value, min, max, format),
-                scale: ImGuiHelpers.GlobalScale);
+            // ImGui draws the readout above the thumb. Use a darker emerald
+            // underneath it so the number stays legible throughout the drag.
+            var obsidian = ObsidianStyle.Active;
+            if (obsidian)
+            {
+                ImGui.PushStyleColor(ImGuiCol.SliderGrab, Obsidian.Color(0x087958));
+                ImGui.PushStyleColor(ImGuiCol.SliderGrabActive, Obsidian.Color(0x11654c));
+            }
+            try
+            {
+                DrawSettingsRow(label, label.Split("##", 2)[0], null,
+                    () => changed = ImGui.SliderFloat("##Value", ref value, min, max, format),
+                    scale: ControlScale);
+            }
+            finally
+            {
+                if (obsidian) ImGui.PopStyleColor(2);
+            }
             return changed ? MathF.Round(value) : value;
         }
         ImGui.TextWrapped(label.Split("##", 2)[0]);
@@ -541,16 +561,22 @@ public sealed partial class Plugin
     {
         if (modernUiFrame)
         {
-            var scale = ImGuiHelpers.GlobalScale;
+            var scale = ControlScale;
             var width = ImGui.GetContentRegionAvail().X - (28f * scale);
             var columns = SentinelModernSettingsRowLayout.ResolveColumns(width, scale);
             var wasExpanded = config.CollapsedUiSections?.Contains("Distance." + id) != true;
-            var headingHeight = SentinelModernDisclosure.Measure(heading, width, scale);
             string[] labels = ["Initial coordinate stop", "Safe parking clearance",
                 "Emergency clearance", "Engage only at/below HP %"];
             var rowsHeight = labels.Sum(label => SentinelModernSettingsRowLayout.Resolve(width,
                 ImGui.CalcTextSize(WrapSettingsLabel(label, columns.TextWidth)).Y, 0f,
                 ImGui.GetFrameHeight(), false, scale).Size.Y);
+            if (ObsidianStyle.Active)
+            {
+                DrawObsidianDistanceProfile(heading, id, profile, flagMinimum, safeMinimum, emergencyMinimum,
+                    wasExpanded, rowsHeight);
+                return;
+            }
+            var headingHeight = SentinelModernDisclosure.Measure(heading, width, scale);
             var height = headingHeight + (28f * scale) + (wasExpanded
                 ? rowsHeight + 5f * ImGui.GetStyle().ItemSpacing.Y : 0f);
             using var card = SentinelModernGlassCard.Begin(id + "-profile",

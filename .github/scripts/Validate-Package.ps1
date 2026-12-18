@@ -21,6 +21,28 @@ $staging = Join-Path $packageTempRoot ("sranksentinel-package-" + [Guid]::NewGui
 New-Item -ItemType Directory -Path $staging | Out-Null
 
 try {
+    # Verify the actual public ZIP too. Extraction on Windows would hide incorrect
+    # path casing and backslashes, so inspect entry names and contents directly.
+    $archive = [IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $PackagePath).Path)
+    try {
+        $hashes = @(Get-Content -LiteralPath (Join-Path $PSScriptRoot '../../Artwork/SHA256SUMS.txt'))
+        $entries = @($archive.Entries | Where-Object { $_.FullName -match '^Assets[\\/](Hunts|Zones)[\\/]' })
+        if ($hashes.Count -ne 101 -or $entries.Count -ne 101) {
+            throw 'Expected exactly one hunt manifest and 50 pairs of banners and portraits.'
+        }
+        foreach ($line in $hashes) {
+            $expectedHash, $name = $line -split '  ', 2
+            $entry = $archive.GetEntry($name)
+            if ($null -eq $entry) { throw "Missing or misnamed art file: $name" }
+            $stream = $entry.Open()
+            try { $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($stream)) }
+            finally { $stream.Dispose() }
+            if ($hash -ne $expectedHash) { throw "Hunt art differs from the approved file: $name" }
+        }
+    }
+    finally { $archive.Dispose() }
+    Write-Host 'Verified the hunt manifest and all 100 textures.'
+
     Expand-Archive -LiteralPath $PackagePath -DestinationPath $staging -Force
 
     $requiredFiles = @(

@@ -48,6 +48,9 @@ internal static partial class Program
             Test("disabled canonical switch rejects pointer and keyboard activation", TestDisabledToggle);
             Test("shared shell/cards balance style and render at multiple UI scales", TestModernShell);
             Test("Modern 3 displays active and idle hunts without actions", TestObsidian);
+            Test("Hunt artwork matches every S id and all confirmed SS profiles", TestHuntManifest);
+            Test("Obsidian page layout at 1080p, 1440p and 4K, 100–200% UI and 85–135% text", TestObsidianWindows);
+            Test("Obsidian theme, size and text preferences persist across switches", TestObsidianThemeSwitch);
             Test("Classic and every Modern page render at the minimum size", TestConsumerPages);
             Test("Classic button appears only on Theme and saves on mouse, keyboard, and controller activation", TestSidebarThemeSwitch);
             Test("saved position and larger size survive Classic/Modern switching", TestWindowPlacement);
@@ -404,6 +407,7 @@ internal static partial class Program
         SetField(plugin, "config", config);
         SetField(plugin, "normalSPresence", new OrdinarySPresenceGate());
         SetField(plugin, "configOpen", true);
+        SetField(plugin, "tagCycle", new TagCheckpointCycle());
         SetField(plugin, "pendingAlerts", new Queue<HuntAlertSnapshot>());
         SetField(plugin, "status", "UI regression fixture");
         SetField(plugin, "modernStyle", new SentinelModernStyleScope());

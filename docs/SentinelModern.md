@@ -1,13 +1,9 @@
 # Sentinel Modern integration
 
-SRankSentinel 0.7.54.0 consumes the published Core and Core.UI packages from SentinelCore
-v0.3.1.0, commit `300703b360a58fb4b73bf7675d31fe8cab4614cd`. Sentinel Core owns the visual
-language shared with Sentinel HUD.
-
-`sentinelcore-packages.json` pins release URLs, package IDs, and SHA256 hashes. Core.UI's
-package hash is `e1a9ce4e1ce36042c0fcd53f4c23874d918640be10eef16c21f1cd436c6ba747`.
-Both project references use exact `[0.3.1]` constraints, and `packages.lock.json` records
-the published NuGet content hashes. `NuGet.Config` maps those IDs to the verified offline
+SRankSentinel 0.8.1.0 pins SentinelCore and Core.UI to 0.5.1.1.
+`sentinelcore-packages.json` records the release URL, commit and SHA-256 digest for
+each package. Both package references use exact version constraints and
+`packages.lock.json` records the NuGet content hashes. `NuGet.Config` maps those IDs to the verified offline
 feed. Downloaded packages are ignored by git. Core.Dalamud is not consumed, and users do
 not install SentinelCore separately.
 
@@ -25,18 +21,39 @@ dotnet build SRankSentinel.csproj -c Release --no-restore
 ./.github/scripts/Prepare-UiTestFont.ps1 -Destination "$env:TEMP/Sentinel-FontAwesomeFreeSolid.otf"
 $env:DALAMUD_ICON_FONT = "$env:TEMP/Sentinel-FontAwesomeFreeSolid.otf"
 dotnet run --project SRankSentinel.UiTests -c Release
-./.github/scripts/Validate-Package.ps1 -PackagePath bin/Release/SRankSentinel/latest.zip -ExpectedVersion 0.7.54.0
+./.github/scripts/Validate-Package.ps1 -PackagePath bin/Release/SRankSentinel/latest.zip -ExpectedVersion 0.8.1.0
 ```
 
 The font preparation script verifies the official Dalamud Font Awesome asset from a pinned
 commit. Local tests can also use an existing Dalamud asset or `DALAMUD_ICON_FONT`.
 CI and publication run the same tests and guards. Package validation requires Core and
-Core.UI assemblies at the ZIP root, version 0.3.1.0, correct runtime dependency entries,
+Core.UI assemblies at the ZIP root, assembly version 0.4.1.0, correct runtime dependency entries,
 and exact DLL bytes from the published packages. Tests, development executables, symbols,
 source files, and NuGet packages are rejected from the public ZIP. Fresh-install validation
 downloads the actual public release and repeats the checks.
 
-## Presentation and preservation
+## Obsidian presentation and artwork
+
+`Plugin.Ui.cs` scopes the shared Obsidian theme and managed fonts around the complete
+draw callback. Secondary pages share existing data, controls and input handlers. Obsidian
+uses the Core palette through nested controls and popups. Its Distance Profiles cards
+use a separate two-line header and retain the same slider actions and disclosure keys.
+The history chart and legend keep their distinct blue and green series.
+
+`Artwork/Hunts.part???` contains the supplied, unmodified manifest and JPEGs in a
+split ZIP. `Artwork/Bundle.targets` joins the parts in numeric order, checks the archive
+digest and embeds the 101 entries directly under `Assets/Hunts/` in the release ZIP.
+Debug builds extract the same files beside the plugin DLL. No network call is required.
+`Validate-Package.ps1` checks each exact path and digest in local and public packages.
+
+Use the [artwork inventory](Hunt-Artwork-Checklist.csv) for representative checks.
+Verify an active Kaiser Behemoth with Nunyunuwi and Croakadile queued, a switch
+between marks, each SS profile and a precursor. Check disabled illustrations,
+a missing portrait and a reload. The shared renderer uses the manifest's focal
+points. Actor names, rank badges, location, distance and phase are live overlays.
+Appearance and texture availability do not participate in movement or combat decisions.
+
+## Classic and Modern 2
 
 `Plugin.Ui.cs` retains both presentations and their shared settings/action handlers. Classic
 keeps its compact one-page controls and native window title bar. Modern uses
@@ -55,7 +72,7 @@ space for settings and history. Retired Appearance page ID 4 still migrates to M
 Classic retains its theme selector. The shared native Core switch supports mouse, keyboard,
 and controller activation, so the previous consumer activation bridge is removed.
 
-Modern's expanded minimum is 620 x 520 logical pixels. It retains the original window ID
+Modern's expanded minimum is 480 x 520 logical pixels. It retains the original window ID
 `S Rank Sentinel###SRankSentinel`, saved position, and larger saved size. The custom minimize
 action keeps the header visible and saves the expanded dimensions; expanding restores those
 dimensions. Close uses the existing open flag, header dragging moves the original top-level
@@ -66,19 +83,18 @@ Configuration schema 16 and its existing Classic migration remain unchanged. Mai
 and Distance Profiles ID 2; retired Hunting, Recovery Controls, and Appearance page selections
 normalize to Main. Theme selection, hunt configuration, credentials, and queues persist.
 The migration audit compares hunt/service source hashes against the existing reviewed baseline,
-after removing exactly five allowlisted history-observer insertions. No hunt decisions change.
+after reversing only reviewed source changes, including the Obsidian constructor and teardown. No hunt decisions change.
 
 ## Companion plugins and history
 
-Plugins (persisted page ID 5) lists vnavmesh, Lifestream, HuntAlerts, and Sonar with their live
-installed/loaded status and settings/installer actions. vnavmesh supplies automatic movement;
-HuntAlerts and Sonar supply the existing production alerts. Lifestream is a travel companion,
-not a new travel dependency: native World Visit and teleport remain unchanged.
+Plugins (persisted page ID 5) lists vnavmesh, Lifestream, HuntAlerts and Sonar with their live
+installation status and settings or installer actions. vnavmesh supplies movement, Lifestream
+supplies automated World travel and HuntAlerts and Sonar supply announcements.
 The ecosystem Plug icon matches Sentinel HUD. Canonical Core glass cards use Core's
 enabled green and error red tints for the whole card, Font Awesome check/cross icons,
 requirement pills, setup guidance, and small actions. Native content-table columns
-keep wrapped descriptions separate from controls. Readiness requires
-vnavmesh and at least one alert source; optional companions are not presented as blockers.
+keep wrapped descriptions separate from controls. Normal readiness requires
+vnavmesh, Lifestream and at least one alert source. Combat integrations are optional.
 
 An explicit Enable action uses an isolated API-15 compatibility bridge because Dalamud's
 public exposed-plugin interface has no enable method. It follows the native installer's
@@ -120,13 +136,14 @@ control hunting, and failures are caught without interrupting the original handl
 
 ## Validation and distribution
 
-The 29 state-machine tests exercise existing hunt policies. The 32 UI/migration/companion/history test groups
+State-machine and remote recovery tests exercise existing hunt policies. Native UI tests
 use real native ImGui and configuration serialization in isolated contexts, without connecting
 to FFXIV or submitting hunt actions. They cover canonical switch input and disabled state,
 the Theme-only bottom-left Classic button with all three input methods, window identity and persistence,
 custom minimize/close, header dragging, native resizing, reduced motion, and scope balancing.
-The actual consumer is rendered at 620 x 520, 800 x 640, and 1040 x 860 logical pixels at
-100%, 150%, and 200% UI scale. Native child geometry checks verify the left rail, header without
+Obsidian tests render the real consumer at 1080p, 1440p and 4K, with 100%, 125%, 150%
+and 200% UI scales and 85%, 100% and 135% text settings. They cover the 480 x 520 minimum,
+all secondary pages, minimize and restore, theme switching and settings persistence. Native child geometry checks verify the left rail, header without
 scrollbars, and control bounds inside responsive rows. Checks also cover compact plugin
 actions, empty-history preservation, populated list/chart bounds, expansion-filter recording
 and non-destructive display, SS and active-credit filtering, local daily tagged/untagged

@@ -26,6 +26,7 @@ public sealed partial class Plugin
         new(-1,"Hunt controls",ObsidianIcon.Tune,true)
     ];
 
+    private readonly ObsidianFonts? obsidianFonts;
     private ObsidianArtwork? huntArtwork;
     private ObsidianSignal[]? sources;
     private IExposedPlugin[]? companionSnapshot;
@@ -81,14 +82,24 @@ public sealed partial class Plugin
         catch (Exception) { /* Game data can be temporarily unavailable on login. */ }
         if (string.IsNullOrEmpty(zone)) zone = $"Territory {alert.TerritoryId}";
         if (alert.Instance > 0 && (instances ?? alert.Instance > 1)) zone += $" · Instance {alert.Instance}";
-        var elite = HuntCatalog.GetSsProfileForSsName(alert.CreatureName)?.Expansion switch
+        return new(alert.CreatureName, zone, alert.World, region, HuntArtSubject(alert));
+    }
+
+    internal static ObsidianSubject HuntArtSubject(HuntAlertSnapshot alert)
+    {
+        // The catalog supplies a confirmed S id. SS portraits require a matching profile
+        // and name, including Dawntrail where no stable battle-NPC id is available.
+        var profile = HuntCatalog.GetSsProfileForTerritory(alert.TerritoryId);
+        if (profile is null || !HuntCatalog.IsSsName(alert.CreatureName, profile))
+            return new(alert.TerritoryId, alert.MarkDataId);
+        var elite = profile.Expansion switch
         {
             SupportedExpansion.Shadowbringers => ObsidianElite.Rebellion,
             SupportedExpansion.Endwalker => ObsidianElite.Ker,
             SupportedExpansion.Dawntrail => ObsidianElite.ArchAethereater,
             _ => ObsidianElite.None
         };
-        return new(alert.CreatureName, zone, alert.World, region, new(alert.TerritoryId, alert.MarkDataId, elite));
+        return new(alert.TerritoryId, profile.SsDataId, elite);
     }
 
     private string Phase()
@@ -177,16 +188,22 @@ public sealed partial class Plugin
             c.Text(huntControls ? "Hunt controls" : queueDetails ? "Hunt queue" : ModernPageLabel(page), 6, 42, 34, c.Width - 160, bold: true);
             if (huntControls || queueDetails)
                 if (c.Button("##Back", "Back", c.Width - 113, 18, 112, 45)) NavigateObsidian((int)ConfigurationPage.Main);
-            c.Cursor(2, 84);
+            c.Cursor(0, 84);
             if (queueDetails) DrawAllQueued(c);
-            else if (huntControls) DrawModernMainPage();
+            else if (huntControls) DrawHuntSettingsPage();
             else if (page == ConfigurationPage.Theme)
             {
                 DrawAppearanceControls();
                 ImGui.Separator();
                 config.Design.Draw(config.Save);
             }
-            else if (page != ConfigurationPage.Main) DrawModernContent();
+            else if (page == ConfigurationPage.DistanceProfiles)
+            {
+                DrawDistanceControls();
+                if (DrawActionButton("Save settings")) config.Save();
+            }
+            else if (page == ConfigurationPage.Plugins) DrawPluginsPage();
+            else if (page == ConfigurationPage.History) DrawHistoryPage();
             return;
         }
         var model = DashboardSnapshot();
@@ -206,6 +223,46 @@ public sealed partial class Plugin
         DrawTags(grid.Widget(2), model);
         DrawActivity(grid.Widget(3));
         grid.End();
+    }
+
+    private void DrawObsidianDistanceProfile(string heading, string id, HuntDistanceProfile profile,
+        float flagMinimum, float safeMinimum, float emergencyMinimum, bool expanded, float rowsHeight)
+    {
+        // Reuse the exact slider handlers and disclosure keys. Keep the profile name and
+        // eligible expansions on separate lines, even at the minimum window width.
+        var key = "Distance." + id;
+        var labels = heading.Split(" — ", 2);
+        var scale = ControlScale;
+        var unit = .76f * scale;
+        var width = ImGui.GetContentRegionAvail().X;
+        var padding = 14f * scale;
+        var body = rowsHeight + 4 * ImGui.GetStyle().ItemSpacing.Y;
+        var height = 96 * unit + (expanded ? body + padding : 0);
+        var card = new ObsidianCanvas(ImGui.GetCursorScreenPos(), unit, width / unit, height / unit);
+        card.Card(labels[0], ObsidianIcon.Ruler, reserve: 33, head: 54);
+        card.Icon(expanded ? ObsidianIcon.Down : ObsidianIcon.Right, card.Width - 31, 27, 22, Mint);
+        if (labels.Length == 2) card.Text(labels[1], 22, 75, 20, card.Width - 44, Silver);
+        if (card.Hit(key, 0, 0, card.Width, 94, heading))
+        {
+            config.CollapsedUiSections ??= [];
+            if (expanded) config.CollapsedUiSections.Add(key);
+            else config.CollapsedUiSections.Remove(key);
+            config.Save();
+        }
+
+        if (expanded)
+        {
+            card.Cursor(padding / unit, 96);
+            var visible = ImGui.BeginChild(id + "-profile", new(width - 2 * padding, body),
+                false, ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse);
+            try
+            {
+                if (visible)
+                    DrawDistanceProfileValues(id, profile, flagMinimum, safeMinimum, emergencyMinimum);
+            }
+            finally { ImGui.EndChild(); }
+        }
+        card.Finish();
     }
 
     private void DrawActive(ObsidianCanvas c, HuntDisplay model)
@@ -247,7 +304,7 @@ public sealed partial class Plugin
     private void QueueItem(ObsidianCanvas b, HuntTile item, bool divider)
     {
         if (divider) b.Line(120, 0, b.Width - 22, 0);
-        huntArtwork!.Tile(b.At(22, 8, 80, 64), config.Design, item.Art.Portrait, ObsidianIcon.Target, item.Rank);
+        huntArtwork!.Portrait(b.At(22, 8, 80, 64), config.Design, item.Art, item.Rank);
         var w = Math.Clamp(b.Measure(item.World, 22), 90, b.Width * .28f);
         b.Text(item.Name, 121, 26, 24, b.Width - w - 161, bold: true);
         b.Text(item.Zone, 121, 54, 20, b.Width - w - 161, Silver);

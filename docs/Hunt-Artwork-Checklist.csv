@@ -1,51 +1,51 @@
-Rank,Mark,Catalog DataId,Territory IDs,Banner,Portrait,Review notes
-S,Croque-Mitaine,2962,134,Region if available or crest,S badge,
-S,Bonnacon,2965,138,Region if available or crest,S badge,
-S,The Garlok,2964,137,Region if available or crest,S badge,
-S,Croakadile,2963,135,Region if available or crest,Gigantoad,Bundled Core.UI illustration
-S,Nandi,2966,139,Region if available or crest,S badge,
-S,Chernobog,2967,180,Region if available or crest,S badge,
-S,Thousand-cast Theda,2956,154,Region if available or crest,S badge,
-S,Wulgaru,2954,152,Region if available or crest,S badge,
-S,Mindflayer,2955,153,Region if available or crest,S badge,
-S,Brontes,2958,141,Region if available or crest,S badge,
-S,Zona Seeker,2957,140,Region if available or crest,S badge,
-S,Minhocao,2961,147,Region if available or crest,S badge,
-S,Safat,2968,155,Region if available or crest,S badge,
-S,Nunyunuwi,2960,146,Region if available or crest,Golem,Bundled Core.UI illustration
-S,Laideronnette,2953,148,Region if available or crest,S badge,
-S,Lampalagua,2959,145,Region if available or crest,S badge,
-S,Agrippa the Mighty,2969,156,Region if available or crest,S badge,
-S,Kaiser Behemoth,4374,397,Dedicated,Kaiser crop,Bundled Core.UI illustration
-S,Senmurv,4375,398,Region if available or crest,S badge,
-S,The Pale Rider,4376,399,Region if available or crest,S badge,
-S,Bird of Paradise,4378,401,Region if available or crest,S badge,
-S,Leucrotta,4380,402,Region if available or crest,S badge,
-S,Gandarewa,4377,400,Region if available or crest,S badge,
-S,Udumbara,5987,612,Region if available or crest,S badge,
-S,Bone Crawler,5988,620,Region if available or crest,S badge,
-S,Salt and Light,5989,621,Region if available or crest,S badge,
-S,Okina,5984,613,Region if available or crest,S badge,
-S,Orghana,5986,622,Region if available or crest,S badge,
-S,Gamma,5985,614,Region if available or crest,S badge,
-S,Tyger,8905,813,Region if available or crest,S badge,
-S,Forgiven Pedantry,8910,814,Region if available or crest,S badge,
-S,Tarchia,8900,815,Region if available or crest,S badge,
-S,Aglaope,8653,816,Region if available or crest,S badge,
-S,Ixtab,8890,817,Region if available or crest,S badge,
-S,Gunitt,8895,818,Region if available or crest,S badge,
-S,Burfurlur the Canny,10617,956,Region if available or crest,S badge,
-S,Sphatika,10618,957,Region if available or crest,S badge,
-S,Armstrong,10619,958,Region if available or crest,S badge,
-S,Ruminator,10620,959,Region if available or crest,S badge,
-S,Ophioneus,10621,961,Region if available or crest,S badge,
-S,Narrow-rift,10622,960,Region if available or crest,S badge,
-S,Kirlirger the Abhorrent,13360,1187,Region if available or crest,S badge,
-S,Ihnuxokiy,13444,1188,Region if available or crest,S badge,
-S,Neyoozoteel,12754,1189,Region if available or crest,S badge,
-S,Sansheya,13399,1190,Region if available or crest,S badge,
-S,Atticus the Primogenitor,13156,1191,Region if available or crest,S badge,
-S,The Forecaster,13437,1192,Region if available or crest,S badge,
-SS,Forgiven Rebellion,8915,813|814|815|816|817|818,Region if available or crest,SS badge,ObsidianElite.Rebellion across all six territories
-SS,Ker,10615,956|957|958|959|960|961,Region if available or crest,SS badge,ObsidianElite.Ker across all six territories
-SS,Arch Aethereater,,1187|1188|1189|1190|1191|1192,Region if available or crest,SS badge,ObsidianElite.ArchAethereater across all six territories
+Rank,Mark,Catalog DataId,Territory IDs,Banner,Portrait,Manifest key
+S,Croque-Mitaine,2962,134,banners/s-2962-croque-mitaine.jpg,portraits/s-2962-croque-mitaine.jpg,S.2962
+S,Bonnacon,2965,138,banners/s-2965-bonnacon.jpg,portraits/s-2965-bonnacon.jpg,S.2965
+S,The Garlok,2964,137,banners/s-2964-the-garlok.jpg,portraits/s-2964-the-garlok.jpg,S.2964
+S,Croakadile,2963,135,banners/s-2963-croakadile.jpg,portraits/s-2963-croakadile.jpg,S.2963
+S,Nandi,2966,139,banners/s-2966-nandi.jpg,portraits/s-2966-nandi.jpg,S.2966
+S,Chernobog,2967,180,banners/s-2967-chernobog.jpg,portraits/s-2967-chernobog.jpg,S.2967
+S,Thousand-cast Theda,2956,154,banners/s-2956-thousand-cast-theda.jpg,portraits/s-2956-thousand-cast-theda.jpg,S.2956
+S,Wulgaru,2954,152,banners/s-2954-wulgaru.jpg,portraits/s-2954-wulgaru.jpg,S.2954
+S,Mindflayer,2955,153,banners/s-2955-mindflayer.jpg,portraits/s-2955-mindflayer.jpg,S.2955
+S,Brontes,2958,141,banners/s-2958-brontes.jpg,portraits/s-2958-brontes.jpg,S.2958
+S,Zona Seeker,2957,140,banners/s-2957-zona-seeker.jpg,portraits/s-2957-zona-seeker.jpg,S.2957
+S,Minhocao,2961,147,banners/s-2961-minhocao.jpg,portraits/s-2961-minhocao.jpg,S.2961
+S,Safat,2968,155,banners/s-2968-safat.jpg,portraits/s-2968-safat.jpg,S.2968
+S,Nunyunuwi,2960,146,banners/s-2960-nunyunuwi.jpg,portraits/s-2960-nunyunuwi.jpg,S.2960
+S,Laideronnette,2953,148,banners/s-2953-laideronnette.jpg,portraits/s-2953-laideronnette.jpg,S.2953
+S,Lampalagua,2959,145,banners/s-2959-lampalagua.jpg,portraits/s-2959-lampalagua.jpg,S.2959
+S,Agrippa the Mighty,2969,156,banners/s-2969-agrippa-the-mighty.jpg,portraits/s-2969-agrippa-the-mighty.jpg,S.2969
+S,Kaiser Behemoth,4374,397,banners/s-4374-kaiser-behemoth.jpg,portraits/s-4374-kaiser-behemoth.jpg,S.4374
+S,Senmurv,4375,398,banners/s-4375-senmurv.jpg,portraits/s-4375-senmurv.jpg,S.4375
+S,The Pale Rider,4376,399,banners/s-4376-the-pale-rider.jpg,portraits/s-4376-the-pale-rider.jpg,S.4376
+S,Bird of Paradise,4378,401,banners/s-4378-bird-of-paradise.jpg,portraits/s-4378-bird-of-paradise.jpg,S.4378
+S,Leucrotta,4380,402,banners/s-4380-leucrotta.jpg,portraits/s-4380-leucrotta.jpg,S.4380
+S,Gandarewa,4377,400,banners/s-4377-gandarewa.jpg,portraits/s-4377-gandarewa.jpg,S.4377
+S,Udumbara,5987,612,banners/s-5987-udumbara.jpg,portraits/s-5987-udumbara.jpg,S.5987
+S,Bone Crawler,5988,620,banners/s-5988-bone-crawler.jpg,portraits/s-5988-bone-crawler.jpg,S.5988
+S,Salt and Light,5989,621,banners/s-5989-salt-and-light.jpg,portraits/s-5989-salt-and-light.jpg,S.5989
+S,Okina,5984,613,banners/s-5984-okina.jpg,portraits/s-5984-okina.jpg,S.5984
+S,Orghana,5986,622,banners/s-5986-orghana.jpg,portraits/s-5986-orghana.jpg,S.5986
+S,Gamma,5985,614,banners/s-5985-gamma.jpg,portraits/s-5985-gamma.jpg,S.5985
+S,Tyger,8905,813,banners/s-8905-tyger.jpg,portraits/s-8905-tyger.jpg,S.8905
+S,Forgiven Pedantry,8910,814,banners/s-8910-forgiven-pedantry.jpg,portraits/s-8910-forgiven-pedantry.jpg,S.8910
+S,Tarchia,8900,815,banners/s-8900-tarchia.jpg,portraits/s-8900-tarchia.jpg,S.8900
+S,Aglaope,8653,816,banners/s-8653-aglaope.jpg,portraits/s-8653-aglaope.jpg,S.8653
+S,Ixtab,8890,817,banners/s-8890-ixtab.jpg,portraits/s-8890-ixtab.jpg,S.8890
+S,Gunitt,8895,818,banners/s-8895-gunitt.jpg,portraits/s-8895-gunitt.jpg,S.8895
+S,Burfurlur the Canny,10617,956,banners/s-10617-burfurlur-the-canny.jpg,portraits/s-10617-burfurlur-the-canny.jpg,S.10617
+S,Sphatika,10618,957,banners/s-10618-sphatika.jpg,portraits/s-10618-sphatika.jpg,S.10618
+S,Armstrong,10619,958,banners/s-10619-armstrong.jpg,portraits/s-10619-armstrong.jpg,S.10619
+S,Ruminator,10620,959,banners/s-10620-ruminator.jpg,portraits/s-10620-ruminator.jpg,S.10620
+S,Ophioneus,10621,961,banners/s-10621-ophioneus.jpg,portraits/s-10621-ophioneus.jpg,S.10621
+S,Narrow-rift,10622,960,banners/s-10622-narrow-rift.jpg,portraits/s-10622-narrow-rift.jpg,S.10622
+S,Kirlirger the Abhorrent,13360,1187,banners/s-13360-kirlirger-the-abhorrent.jpg,portraits/s-13360-kirlirger-the-abhorrent.jpg,S.13360
+S,Ihnuxokiy,13444,1188,banners/s-13444-ihnuxokiy.jpg,portraits/s-13444-ihnuxokiy.jpg,S.13444
+S,Neyoozoteel,12754,1189,banners/s-12754-neyoozoteel.jpg,portraits/s-12754-neyoozoteel.jpg,S.12754
+S,Sansheya,13399,1190,banners/s-13399-sansheya.jpg,portraits/s-13399-sansheya.jpg,S.13399
+S,Atticus the Primogenitor,13156,1191,banners/s-13156-atticus-the-primogenitor.jpg,portraits/s-13156-atticus-the-primogenitor.jpg,S.13156
+S,The Forecaster,13437,1192,banners/s-13437-the-forecaster.jpg,portraits/s-13437-the-forecaster.jpg,S.13437
+SS,Forgiven Rebellion,8915,813|814|815|816|817|818,banners/ss-shb-forgiven-rebellion.jpg,portraits/ss-shb-forgiven-rebellion.jpg,SS.ShB
+SS,Ker,10615,956|957|958|959|960|961,banners/ss-ew-ker.jpg,portraits/ss-ew-ker.jpg,SS.EW
+SS,Arch Aethereater,,1187|1188|1189|1190|1191|1192,banners/ss-dt-arch-aethereater.jpg,portraits/ss-dt-arch-aethereater.jpg,SS.DT
