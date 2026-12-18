@@ -47,6 +47,7 @@ internal static partial class Program
             Test("canonical switch accepts controller navigation activation", () => TestNavigationToggle(ImGuiKey.GamepadFaceDown));
             Test("disabled canonical switch rejects pointer and keyboard activation", TestDisabledToggle);
             Test("shared shell/cards balance style and render at multiple UI scales", TestModernShell);
+            Test("Modern 3 displays active and idle hunts without actions", TestObsidian);
             Test("Classic and every Modern page render at the minimum size", TestConsumerPages);
             Test("Classic button appears only on Theme and saves on mouse, keyboard, and controller activation", TestSidebarThemeSwitch);
             Test("saved position and larger size survive Classic/Modern switching", TestWindowPlacement);

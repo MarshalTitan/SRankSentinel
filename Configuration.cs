@@ -10,6 +10,8 @@ public sealed class Configuration : IPluginConfiguration
     // Presentation only. Existing installs explicitly migrate to Classic.
     public float WindowOpacity { get; set; } = 1f;
 
+    public SentinelCore.UI.ObsidianOptions Design { get; set; } = new();
+    public int HistoryDays { get; set; } = 7;
     public int WindowTheme { get; set; }
     public int WindowPage { get; set; }
     // Custom Modern header state only; Classic retains native ImGui collapse behavior.
@@ -277,6 +279,8 @@ public sealed class Configuration : IPluginConfiguration
             Save();
         }
 
+        Design ??= new();
+        if (HistoryDays is not (7 or 14 or 30)) HistoryDays = 7;
         var normalizedTheme = (int)SentinelCore.UI.SentinelThemeState<ConfigurationPage>.NormalizeTheme(WindowTheme);
         var normalizedPage = Enum.IsDefined((ConfigurationPage)WindowPage) ? WindowPage : 0;
         if (WindowTheme != normalizedTheme || WindowPage != normalizedPage)

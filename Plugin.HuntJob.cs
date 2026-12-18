@@ -34,17 +34,20 @@ public sealed partial class Plugin
         var choice = ChosenSet(owner);
         if (ImGui.BeginCombo("Combat gearset", choice is null ? "None (manual job change)" : $"#{choice.Slot + 1} {choice.Name}"))
         {
-            try
-            {
-                if (ImGui.Selectable("None (manual job change)", choice is null)) Select(null);
-                for (var slot = 0; slot < 100; slot++)
-                    if (ReadHuntGearset(slot) is { } set &&
-                        ImGui.Selectable($"#{slot + 1} {set.Name}###huntgear{slot}", set == choice)) Select(set);
-            }
+            try { GearsetChoices(owner, choice); }
             finally { ImGui.EndCombo(); }
         }
         if (jobPause != null && huntJob.Attempts >= HuntJobReadiness.Limit &&
             ImGui.Button("Retry combat gearset")) huntJob.Retry();
+
+    }
+
+    private void GearsetChoices(ulong owner, HuntGearset? choice)
+    {
+        if (ImGui.Selectable("None (manual job change)", choice is null)) Select(null);
+        for (var slot = 0; slot < 100; slot++)
+            if (ReadHuntGearset(slot) is { } set &&
+                ImGui.Selectable($"#{slot + 1} {set.Name}###huntgear{slot}", set == choice)) Select(set);
 
         void Select(HuntGearset? set)
         {
