@@ -1,0 +1,63 @@
+<Project>
+  <!-- Binary chunks are tracked directly. Verify the reassembled archive before copying any entries. -->
+  <UsingTask TaskName="BundleArtwork" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Source ParameterType="System.String" Required="true" />
+      <Hash ParameterType="System.String" Required="true" />
+      <DirectoryName ParameterType="System.String" Required="true" />
+      <Package ParameterType="System.String" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.IO.Compression" />
+      <Using Namespace="System.Security.Cryptography" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        using (var archive = new MemoryStream())
+        {
+            foreach (var file in Directory.GetFiles(Source, "*.part???").OrderBy(x => x, StringComparer.Ordinal))
+            {
+                using (var part = File.OpenRead(file)) part.CopyTo(archive);
+            }
+            archive.Position = 0;
+            using (var sha = SHA256.Create())
+            {
+                var digest = BitConverter.ToString(sha.ComputeHash(archive)).Replace("-", "");
+                if (!digest.Equals(Hash, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("Missing or modified artwork. SHA-256 " + digest);
+            }
+            archive.Position = 0;
+            using (var input = new ZipArchive(archive, ZipArchiveMode.Read))
+            using (var stream = String.IsNullOrEmpty(Package) ? null : File.Open(Package, FileMode.Open, FileAccess.ReadWrite))
+            using (var output = stream == null ? null : new ZipArchive(stream, ZipArchiveMode.Update))
+            {
+                foreach (var item in input.Entries)
+                {
+                    // Keep the canonical Assets/... names on Windows too, even with an existing assets/icon.png.
+                    if (output != null)
+                    {
+                        output.GetEntry(item.FullName)?.Delete();
+                        var entry = output.CreateEntry(item.FullName, CompressionLevel.NoCompression);
+                        using (var from = item.Open())
+                        using (var to = entry.Open()) from.CopyTo(to);
+                    }
+                    else
+                    {
+                        var path = Path.Combine(DirectoryName, item.FullName);
+                        Directory.CreateDirectory(Path.GetDirectoryName(path));
+                        using (var from = item.Open())
+                        using (var to = File.Create(path)) from.CopyTo(to);
+                    }
+                }
+            }
+        }
+      ]]></Code>
+    </Task>
+  </UsingTask>
+  <Target Name="BundlePluginArtwork" AfterTargets="DefaultDalamudPackager$(Configuration)" Condition="'$(Configuration)' == 'Release' or '$(Configuration)' == 'Debug'">
+    <PropertyGroup>
+      <ArtworkPackage Condition="'$(Configuration)' == 'Release'">$(TargetDir)$(AssemblyName)/latest.zip</ArtworkPackage>
+    </PropertyGroup>
+    <BundleArtwork Source="$(MSBuildThisFileDirectory)" Hash="f871db88f5623675ce05735a2141e441d33c4e880159bb3433ddb4a86c918881"
+                   DirectoryName="$(TargetDir)" Package="$(ArtworkPackage)" />
+  </Target>
+</Project>

@@ -1,6 +1,5 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
-using Dalamud.Interface.Utility;
 using SentinelCore.UI;
 
 namespace SRankSentinel;
@@ -11,7 +10,7 @@ public sealed partial class Plugin
     {
         config.CollapsedUiSections ??= [];
         var expanded = !config.CollapsedUiSections.Contains(id);
-        if (SentinelModernDisclosure.Draw(id, label, ref expanded, ImGuiHelpers.GlobalScale, accent))
+        if (SentinelModernDisclosure.Draw(id, label, ref expanded, ControlScale, accent))
         {
             if (expanded) config.CollapsedUiSections.Remove(id);
             else config.CollapsedUiSections.Add(id);
@@ -20,9 +19,9 @@ public sealed partial class Plugin
         return expanded;
     }
 
-    private void DrawModernMainPage()
+    private void DrawHuntSettingsPage()
     {
-        var scale = ImGuiHelpers.GlobalScale;
+        var scale = ControlScale;
         var width = ImGui.GetContentRegionAvail().X;
         var columns = SentinelModernSettingsRowLayout.ResolveColumns(width, scale);
         var freshness = SentinelModernSettingsRowLayout.Resolve(width,
@@ -33,7 +32,10 @@ public sealed partial class Plugin
             + ActionButtonSize("SKIP CURRENT + KEEP QUEUE").Y
             + ActionButtonSize("STOP + RESET THROUGH UL'DAH").Y
             + 9f * ImGui.GetStyle().ItemSpacing.Y + 8f * scale;
-        var settingsHeight = MathF.Max(1f, ImGui.GetContentRegionAvail().Y - recoveryHeight);
+        // At large text sizes allow the outer Obsidian pane to scroll before
+        // the hunt settings child shrinks below a usable height.
+        var settingsHeight = MathF.Max(ObsidianStyle.Active ? 90 * scale : 1f,
+            ImGui.GetContentRegionAvail().Y - recoveryHeight);
         var visible = ImGui.BeginChild("##MainSettings", new Vector2(0f, settingsHeight));
         try
         {
@@ -56,7 +58,7 @@ public sealed partial class Plugin
 
     private static Vector2 ActionButtonSize(string label)
     {
-        var scale = ImGuiHelpers.GlobalScale;
+        var scale = ControlScale;
         var width = MathF.Min(ImGui.GetContentRegionAvail().X,
             ImGui.CalcTextSize(label).X + 32f * scale);
         var wrapped = WrapSettingsLabel(label, MathF.Max(1f, width - 24f * scale));

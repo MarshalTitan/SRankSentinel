@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Reflection;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Plugin;
 using SentinelCore.UI;
 using SRankSentinel;
 
@@ -8,7 +9,13 @@ internal static partial class Program
 {
     internal static Action Capture(bool fallback)
     {
-        var config = new Configuration { WindowTheme = Obsidian.Theme, EnableCenturio = true };
+        var config = new Configuration
+        {
+            WindowTheme = Obsidian.Theme,
+            EnableCenturio = true,
+            CloseSafeProfile = new() { FlagApproachDistance = 13, WaitingDistance = 9, EmergencyDistance = 5, EngageHpPercent = 95 },
+            ProximitySensitiveProfile = new() { FlagApproachDistance = 24, WaitingDistance = 20, EmergencyDistance = 18, EngageHpPercent = 95 }
+        };
         config.Design.Artwork = !fallback;
         var p = CreateConsumer(config);
         var now = DateTime.UtcNow;
@@ -24,6 +31,14 @@ internal static partial class Program
         SetField(p, "observedNext", next);
         SetField(p, "state", Enum.Parse(typeof(Plugin).GetNestedType("SentinelState", BindingFlags.NonPublic)!, "SafeWait"));
         SetField(p, "sources", new ObsidianSignal[] { new("HuntAlerts", Obsidian.Mint), new("Sonar", Obsidian.Mint) });
+        SetField(p, "companionSnapshot", CompanionPlugins.All.Where(x => x.AlertProvider).Select(provider =>
+        {
+            var exposed = DispatchProxy.Create<IExposedPlugin, ExposedPluginFixture>();
+            var stub = (ExposedPluginFixture)exposed;
+            stub.InternalName = provider.InternalNames[0];
+            stub.IsLoaded = stub.HasConfigUi = true;
+            return exposed;
+        }).ToArray());
         SetField(p, "nextProviders", long.MaxValue);
         SetField(p, "nextPresentation", long.MaxValue);
         SetField(p, "display", new HuntDisplay(Tile(current, "Coerthas Western Highlands"),
@@ -36,11 +51,30 @@ internal static partial class Program
         for (int i = 0; i < 7; i++)
             for (int j = 0; j < totals[i]; j++)
             {
-                var time = first.AddDays(i).AddHours(12).ToUniversalTime();
-                events.Add(new() { ReportedAtUtc = time, TaggedAtUtc = j < tagged[i] ? time : null, CreditedAtUtc = j < tagged[i] && (i != 0 || j != 0) ? time : null });
+                var time = first.AddDays(i).AddMinutes(13 * j).ToUniversalTime();
+                var hunt = (j % 3) switch { 0 => current, 1 => next, _ => last };
+                events.Add(new()
+                {
+                    CreatureName = hunt.CreatureName, World = hunt.World, TerritoryId = hunt.TerritoryId,
+                    ReportedAtUtc = time, TaggedAtUtc = j < tagged[i] ? time : null,
+                    KilledAtUtc = time.AddMinutes(1),
+                    CreditedAtUtc = j < tagged[i] && (i != 0 || j != 0) ? time.AddMinutes(1) : null,
+                    Reward = hunt == current ? "Centurio Seals" : "Allied Seals",
+                    Source = j % 2 == 0 ? "HuntAlerts" : "Sonar"
+                });
             }
         var chart = Plugin.BuildChart(events, first.AddDays(6), 7);
         Check(chart.Summary == "92 reports   ·   71 tagged   ·   70 confirmed", "Summary mismatch");
+        // Keep the History fixture in the current rolling week on every capture date.
+        var offset = DateTime.Today - first.AddDays(6);
+        config.SpawnHistory = events.Select(e => e with
+        {
+            ReportedAtUtc = e.ReportedAtUtc.Add(offset),
+            TaggedAtUtc = e.TaggedAtUtc?.Add(offset),
+            KilledAtUtc = e.KilledAtUtc?.Add(offset),
+            CreditedAtUtc = e.CreditedAtUtc?.Add(offset)
+        }).ToList();
+        SetField(p, "historyJournal", new HuntHistoryJournal(config));
         SetField(p, "bars", chart.Bars);
         SetField(p, "summary", chart.Summary);
         SetField(p, "nextChart", long.MaxValue);
@@ -54,7 +88,7 @@ internal static partial class Program
         config.MigrateWindowAppearance();
         Check(config.WindowTheme == 2 && config.HistoryDays == 14, "Theme migration");
         var p = CreateConsumer(config);
-        foreach (var scale in new[] { 1f, 1.5f, 2f })
+        foreach (var scale in new[] { 1f, 1.25f, 1.5f, 2f })
             foreach (var width in new[] { 1084f, 480f, 1506f })
             {
                 ImGui.GetIO().FontGlobalScale = scale;

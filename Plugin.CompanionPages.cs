@@ -1,7 +1,6 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
-using Dalamud.Interface.Utility;
 using Dalamud.Plugin;
 using SentinelCore.UI;
 using Lumina.Excel.Sheets;
@@ -157,19 +156,19 @@ public sealed partial class Plugin
         }
 
         SentinelStatusCard.Draw(companion.Name, companion.Name, status,
-            incompatible ? SentinelCardTone.Error : loaded ? SentinelCardTone.Enabled : SentinelCardTone.Neutral, ImGuiHelpers.GlobalScale,
+            incompatible ? SentinelCardTone.Error : loaded ? SentinelCardTone.Enabled : SentinelCardTone.Neutral, ControlScale,
             companion.Setup, details, action, installer);
     }
 
     private static bool CompanionButton(string id, string label, float width) =>
         SentinelModernActionDock.PrimaryButton("Companion." + id, label,
-            new Vector2(width, 30f) * ImGuiHelpers.GlobalScale, ImGuiHelpers.GlobalScale);
+            new Vector2(width, 30f) * ControlScale, ControlScale);
 
     private void DrawHistoryPage()
     {
         var reports = History.VisibleReports();
         var today = DateTime.Now.Date;
-        var scale = ImGuiHelpers.GlobalScale;
+        var scale = ControlScale;
         // Keep the destructive action outside the scrolling body. Short windows can scroll
         // the summary/chart while tall windows give all remaining body space to reports.
         var bodyHeight = MathF.Max(1f, ImGui.GetContentRegionAvail().Y
@@ -207,12 +206,12 @@ public sealed partial class Plugin
     private void DrawClearHistoryButton(int count)
     {
         ImGui.SetCursorPosX(ImGui.GetCursorPosX() + MathF.Max(0f,
-            ImGui.GetContentRegionAvail().X - 180f * ImGuiHelpers.GlobalScale));
+            ImGui.GetContentRegionAvail().X - 180f * ControlScale));
         ImGui.BeginDisabled(count == 0);
         try
         {
-            if (SentinelModernActionDock.DangerButton("History.Clear", "Clear history", new Vector2(180f, 30f) * ImGuiHelpers.GlobalScale,
-                    ImGuiHelpers.GlobalScale))
+            if (SentinelModernActionDock.DangerButton("History.Clear", "Clear history", new Vector2(180f, 30f) * ControlScale,
+                    ControlScale))
                 ObserveHistory(History.ClearAll);
         }
         finally { ImGui.EndDisabled(); }
@@ -222,7 +221,7 @@ public sealed partial class Plugin
     {
         ImGui.TableNextColumn();
         using var card = SentinelModernGlassCard.Begin("History.Metric." + label,
-            new SentinelModernGlassCardOptions { Size = new Vector2(0f, 68f) }, ImGuiHelpers.GlobalScale);
+            new SentinelModernGlassCardOptions { Size = new Vector2(0f, 68f) }, ControlScale);
         if (!card.IsVisible) return;
         SentinelModernActionDock.Status(label.ToUpperInvariant());
         ImGui.TextUnformatted(count.ToString("N0"));
@@ -232,7 +231,7 @@ public sealed partial class Plugin
     {
         var days = HuntHistoryActivity.BuildWeek(entries, today);
         const string title = "Spawned / tagged · last 7 days", untagged = "Untagged", tagged = "Tagged";
-        var scale = ImGuiHelpers.GlobalScale;
+        var scale = ControlScale;
         var padding = new Vector2(14f, 12f);
         var width = MathF.Max(1f, ImGui.GetContentRegionAvail().X - 2f * padding.X * scale);
         var style = ImGui.GetStyle();
@@ -265,13 +264,13 @@ public sealed partial class Plugin
         {
             DrawSettingsRow("History.EmptySpawns", "Waiting for your first report",
                 "New alerts for enabled hunt expansions appear here while Sentinel is enabled.",
-                () => SentinelModernStatusPill.Draw(new("EMPTY"), modernShell.Motion, ImGuiHelpers.GlobalScale),
-                96f, ImGuiHelpers.GlobalScale);
+                () => SentinelModernStatusPill.Draw(new("EMPTY"), modernShell.Motion, ControlScale),
+                96f, ControlScale);
             return;
         }
         // Fill the viewport after the summary and chart, retaining a scrollable minimum
         // when the short body itself needs scrolling. There is no upper height cap.
-        var height = MathF.Max(120f * ImGuiHelpers.GlobalScale,
+        var height = MathF.Max(120f * ControlScale,
             ImGui.GetContentRegionAvail().Y - ImGui.GetScrollY());
         var visible = ImGui.BeginChild("##SpawnHistory", new(0, height));
         try
@@ -293,7 +292,7 @@ public sealed partial class Plugin
                     $"{timestamp.ToLocalTime():MMM d, HH:mm} · {entry.World} · {zone ?? $"Territory {entry.TerritoryId}"}{entry.InstanceLabel}\n{detail}",
                     () => SentinelModernStatusPill.Draw(new(outcome,
                         entry.CreditedAtUtc is not null ? SentinelModernPillTone.Enabled : SentinelModernPillTone.Neutral),
-                        modernShell.Motion, ImGuiHelpers.GlobalScale), 128f, ImGuiHelpers.GlobalScale);
+                        modernShell.Motion, ControlScale), 128f, ControlScale);
                 ImGui.Spacing();
             }
         }

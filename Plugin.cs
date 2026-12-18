@@ -349,7 +349,9 @@ public sealed partial class Plugin : IDalamudPlugin
         assistTargets = targetManager;
         log = pluginLog;
 
-        huntArtwork = new SentinelCore.UI.ObsidianArtwork(textures);
+        huntArtwork = new SentinelCore.UI.ObsidianArtwork(textures,
+            pluginDirectory is null ? string.Empty : Path.Combine(pluginDirectory, "Assets", "Hunts", "manifest.json"));
+        obsidianFonts = new SentinelCore.UI.ObsidianFonts(pi);
         config = pi.GetPluginConfig() as Configuration ?? new Configuration { WindowTheme = SentinelCore.UI.Obsidian.Theme };
         config.Initialize(pi);
         lifestream = new LifestreamIpc(pi, pluginLog);
@@ -418,6 +420,7 @@ public sealed partial class Plugin : IDalamudPlugin
         clientState.ZoneInit -= OnNormalSZoneInit;
         framework.Update -= OnFrameworkUpdate;
         pi.UiBuilder.Draw -= DrawUi;
+        obsidianFonts?.Dispose();
         pi.UiBuilder.OpenMainUi -= OpenConfig;
         pi.UiBuilder.OpenConfigUi -= OpenConfig;
         commands.RemoveHandler(Command);

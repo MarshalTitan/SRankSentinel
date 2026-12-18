@@ -126,16 +126,22 @@ Dalamud compares `AssemblyVersion` in `repo.json` with the installed assembly. T
 `DALAMUD_CATALOG_TOKEN` is optional for faster `plugin-released` notification. Without it, the hourly central reconciliation is used and verification waits up to 90 minutes. The normal child `GITHUB_TOKEN` handles only this repository's release and manifest. See [release infrastructure](docs/RELEASE_INFRASTRUCTURE.md).
 # Configuration appearance
 
-Existing users remain on **Classic** through an explicit version-16 configuration migration.
-Select **Sentinel Modern** in the window's **Window theme** setting to opt in. Modern groups
-the same controls into Main and Distance Profiles, with Plugins and History alongside them. Pages start directly with their
-settings without a separate page heading or introductory text. Main combines hunt status,
-expansion switches, and recovery actions. Modern uses one compact custom header, a slim
-Font Awesome icon rail, and responsive settings rows on a continuous shared surface.
-The Theme page offers a compact bottom-left **Use Classic Theme** button; Classic retains its native title bar and
-the **Window theme** selector for switching back to Modern.
-The existing window identity, saved position, close/collapse controls, hunt configuration, and
-keyboard/controller activation are retained.
+New installations open in **Modern 3 / Obsidian**. Existing installations retain their saved
+theme. Choose **Theme → Window theme** to switch to Modern 2 or Classic. From Modern 2
+use **Theme → Use Modern 3 / Obsidian**. In Classic, use **Window theme** near the bottom
+of the page. In Obsidian, adjust **Text size** from 85% to 135% or select **Reset**.
+The header controls opacity, minimize and restore.
+
+**Main** shows live hunt status, the first two queued marks, expansion switches, tagging
+controls and recent history. Open **Hunt queue** for the full queue. **Hunt controls** has
+the complete settings, including data centers, mount selection, tagging, rotation provider,
+recovery and reset actions. The same settings and thresholds apply in every theme.
+
+The regular Dalamud package includes illustrations and matching portraits for all
+[47 S and 3 SS marks](docs/Hunt-Artwork-Checklist.csv). The plugin resolves artwork
+locally from the confirmed hunt and keeps the displayed world, zone, instance and phase
+live. Adjust brightness and compact mode or disable illustrations under **Theme**.
+Hunting continues if artwork is unavailable.
 
 **Plugins** shows vnavmesh, Lifestream, HuntAlerts, and Sonar, their live status and setup needs,
 and settings/installer actions. Installed, disabled plugins can be enabled explicitly when
@@ -148,7 +154,7 @@ data. One Clear History button clears reports and the retained legacy credit bac
 It starts with new alerts; previous suppression records do not imply personal credit.
 History never changes hunt decisions.
 
-The plugin bundles the exact published SentinelCore and SentinelCore.UI 0.3.1 assemblies.
+The plugin bundles the exact published SentinelCore and SentinelCore.UI 0.5.1.1 packages.
 No separately installed SentinelCore plugin is required. See
 [the integration and validation notes](docs/SentinelModern.md) for build instructions.
 
