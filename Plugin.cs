@@ -349,7 +349,8 @@ public sealed partial class Plugin : IDalamudPlugin
         assistTargets = targetManager;
         log = pluginLog;
 
-        config = pi.GetPluginConfig() as Configuration ?? new Configuration();
+        huntArtwork = new SentinelCore.UI.ObsidianArtwork(textures);
+        config = pi.GetPluginConfig() as Configuration ?? new Configuration { WindowTheme = SentinelCore.UI.Obsidian.Theme };
         config.Initialize(pi);
         lifestream = new LifestreamIpc(pi, pluginLog);
         vnav = new VNavmeshIpc(pi, pluginLog, CanStopSentinelMovement);

@@ -14,7 +14,7 @@ public sealed partial class Plugin
     // with enough consumer width for the header and 520 logical pixels for usable pages.
     internal static Vector2 ModernMinimumWindowSize =>
         Vector2.Max(new Vector2(480f, 520f), SentinelModernAppLayout.MinimumWindowSize(hasActionDock: true));
-    private static readonly string[] WindowThemes = ["Classic", "Sentinel Modern"];
+    private static readonly string[] WindowThemes = ["Classic", "Modern 2", "Modern 3 / Obsidian"];
     private readonly SentinelModernStyleScope modernStyle = new();
     private readonly SentinelModernAppShellState modernShell = new();
     private readonly Func<ImFontPtr> modernIconFont = static () => UiBuilder.IconFont;
@@ -33,7 +33,8 @@ public sealed partial class Plugin
         if (!configOpen)
             return;
 
-        modernUiFrame = config.WindowTheme == (int)SentinelThemeKind.Modern;
+        var obsidian = config.WindowTheme == Obsidian.Theme;
+        modernUiFrame = obsidian || config.WindowTheme == (int)SentinelThemeKind.Modern;
         var scale = ImGuiHelpers.GlobalScale;
         if (modernUiFrame)
             modernStyle.PushAppShell(scale);
@@ -51,11 +52,18 @@ public sealed partial class Plugin
                 ImGui.SetNextWindowSize(requestedSize, ImGuiCond.Always);
                 pendingModernSize = null;
             }
+            else if (obsidian)
+                ImGui.SetNextWindowSize(new Vector2(1084, 702) * scale, ImGuiCond.FirstUseEver);
             else
                 ImGui.SetNextWindowSize(new Vector2(680, 720), ImGuiCond.FirstUseEver);
             var flags = modernUiFrame
                 ? SentinelModernWindowChrome.UseCustomHeader(ImGuiWindowFlags.None)
                 : ImGuiWindowFlags.None;
+            if (obsidian)
+            {
+                ImGui.SetNextWindowCollapsed(false, ImGuiCond.Always);
+                flags |= ImGuiWindowFlags.NoBackground;
+            }
             SentinelWindowOpacity.Prepare(config.WindowOpacity, modernUiFrame);
             using var classicOpacity = SentinelWindowOpacity.PushForeground(modernUiFrame ? 1f : config.WindowOpacity);
             var visible = ImGui.Begin(ConfigurationWindowId, ref configOpen, flags);
@@ -66,6 +74,11 @@ public sealed partial class Plugin
                 if (modernUiFrame)
                 {
                     modernFrameWindowSize = ImGui.GetWindowSize();
+                    if (obsidian)
+                    {
+                        DrawObsidian(scale);
+                        return;
+                    }
                     modernNavigation ??= CreateModernNavigation();
                     selectModernPage ??= SelectModernPage;
                     drawModernContent ??= DrawModernContent;
@@ -208,6 +221,8 @@ public sealed partial class Plugin
         {
             case ConfigurationPage.Theme:
                 SentinelModernActionDock.Status("Sentinel Modern 2 is active.");
+                if (ImGui.Button("Use Modern 3 / Obsidian"))
+                    SetWindowTheme(Obsidian.Theme);
                 ImGui.TextWrapped("Use the button below to switch to Classic Theme.");
                 break;
             case ConfigurationPage.Plugins:
@@ -260,7 +275,11 @@ public sealed partial class Plugin
     {
         var enabled = config.Enabled;
         if (DrawBoolean("Enabled", ref enabled))
-        {
+            SetHuntingEnabled(enabled);
+    }
+
+    private void SetHuntingEnabled(bool enabled)
+    {
             config.Enabled = enabled;
             if (!enabled && state == SentinelState.AssistedCombat) fullAssist.End("Sentinel disabled");
             if (!enabled)
@@ -269,7 +288,6 @@ public sealed partial class Plugin
                 faloop.Stop("Sentinel disabled");
             }
             config.Save();
-        }
     }
 
     private void DrawHuntStatus()
@@ -448,6 +466,8 @@ public sealed partial class Plugin
 
     private void SetWindowTheme(int selected)
     {
+        if (selected == Obsidian.Theme && ImGui.GetWindowSize().X < 910 * ImGuiHelpers.GlobalScale)
+            pendingModernSize = new Vector2(1084,702) * ImGuiHelpers.GlobalScale;
         config.WindowTheme = (int)SentinelThemeState<ConfigurationPage>.NormalizeTheme(selected);
         if (modernUiFrame && config.WindowTheme == (int)SentinelThemeKind.Classic && config.ModernWindowCollapsed)
             pendingModernSize = new Vector2(modernFrameWindowSize.X, MathF.Max(520f, config.ModernExpandedHeight) * ImGuiHelpers.GlobalScale);

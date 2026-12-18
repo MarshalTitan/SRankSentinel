@@ -1,0 +1,78 @@
+using System.Numerics;
+using System.Reflection;
+using Dalamud.Bindings.ImGui;
+using SentinelCore.UI;
+using SRankSentinel;
+
+internal static partial class Program
+{
+    internal static Action Capture(bool fallback)
+    {
+        var config = new Configuration { WindowTheme = Obsidian.Theme, EnableCenturio = true };
+        config.Design.Artwork = !fallback;
+        var p = CreateConsumer(config);
+        var now = DateTime.UtcNow;
+        HuntAlertSnapshot Hunt(string world, string name, uint territory, uint data) =>
+            new("srank", world, name, territory, data, 0, 1, 0, 0, now);
+        var current = Hunt("Balmung", "Kaiser Behemoth", 397, 4374);
+        var next = Hunt("Mateus", "Nunyunuwi", 146, 2960);
+        var last = Hunt("Zalera", "Croakadile", 135, 2963);
+        HuntTile Tile(HuntAlertSnapshot a, string zone) => new(a.CreatureName, zone, a.World, null, new(a.TerritoryId, a.MarkDataId));
+        SetField(p, "current", current);
+        SetField(p, "observedTarget", current);
+        SetField(p, "pendingAlerts", new Queue<HuntAlertSnapshot>([next, last]));
+        SetField(p, "observedNext", next);
+        SetField(p, "state", Enum.Parse(typeof(Plugin).GetNestedType("SentinelState", BindingFlags.NonPublic)!, "SafeWait"));
+        SetField(p, "sources", new ObsidianSignal[] { new("HuntAlerts", Obsidian.Mint), new("Sonar", Obsidian.Mint) });
+        SetField(p, "nextProviders", long.MaxValue);
+        SetField(p, "nextPresentation", long.MaxValue);
+        SetField(p, "display", new HuntDisplay(Tile(current, "Coerthas Western Highlands"),
+            [Tile(next, "Southern Thanalan"), Tile(last, "Lower La Noscea")], 2, "Waiting for pull", "32 yalms", new(1, 31, "Machinist")));
+        SetField(p, "huntArtwork", new ObsidianArtwork(static () => new(42UL, 1536, 1024)));
+        var first = DateTime.Today.AddDays(-((int)DateTime.Today.DayOfWeek + 6) % 7);
+        var totals = new[] { 9, 14, 10, 15, 19, 15, 10 };
+        var tagged = new[] { 6, 10, 7, 12, 14, 12, 10 };
+        var events = new List<HuntHistoryEntry>();
+        for (int i = 0; i < 7; i++)
+            for (int j = 0; j < totals[i]; j++)
+            {
+                var time = first.AddDays(i).AddHours(12).ToUniversalTime();
+                events.Add(new() { ReportedAtUtc = time, TaggedAtUtc = j < tagged[i] ? time : null, CreditedAtUtc = j < tagged[i] && (i != 0 || j != 0) ? time : null });
+            }
+        var chart = Plugin.BuildChart(events, first.AddDays(6), 7);
+        Check(chart.Summary == "92 reports   ·   71 tagged   ·   70 confirmed", "Summary mismatch");
+        SetField(p, "bars", chart.Bars);
+        SetField(p, "summary", chart.Summary);
+        SetField(p, "nextChart", long.MaxValue);
+        ImGui.LoadIniSettingsFromMemory($"[Window][{Plugin.ConfigurationWindowId}]\nPos=15,23\nSize=1506,974\nCollapsed=0\n");
+        return () => DrawConsumer(p);
+    }
+
+    private static void TestObsidian() => InContext(() =>
+    {
+        var config = new Configuration { WindowTheme = Obsidian.Theme, HistoryDays = 14 };
+        config.MigrateWindowAppearance();
+        Check(config.WindowTheme == 2 && config.HistoryDays == 14, "Theme migration");
+        var p = CreateConsumer(config);
+        foreach (var scale in new[] { 1f, 1.5f, 2f })
+            foreach (var width in new[] { 1084f, 480f, 1506f })
+            {
+                ImGui.GetIO().FontGlobalScale = scale;
+                config.Design.Artwork = width > 480;
+                config.Design.Compact = width < 900;
+                config.WindowOpacity = width == 480 ? .2f : 1;
+                for (int frame = 0; frame < 6; frame++)
+                {
+                    ImGui.NewFrame();
+                    SetField(p, "pendingModernSize", new Vector2(width, 700) * scale);
+                    DrawConsumer(p);
+                    ImGui.Render();
+                    Check(ImGui.GetDrawData().TotalVtxCount > 0, "Missing dashboard geometry");
+                }
+            }
+        ImGui.GetIO().FontGlobalScale = 1;
+        var capture = Capture(false);
+        ImGui.NewFrame(); capture(); ImGui.Render();
+        Check(config.Enabled && config.HistoryDays == 14 && !config.FullCombatAssist, "Drawing changed hunt policy");
+    });
+}

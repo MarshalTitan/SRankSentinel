@@ -130,7 +130,7 @@ jobs:
             Write-Host "Revalidating the existing immutable release for this exact source."
           }
           else {
-            gh release create $tag $asset --repo '${{ github.repository }}' --target '${{ github.sha }}' --title "S Rank Sentinel ${{ steps.version.outputs.value }}" --notes "Endwalker now uses your saved Close-safe distances and engage HP threshold alongside Centurio and Shadowbringers. Dawntrail and Evercold share Proximity-sensitive. Expansion hunting toggles stay independent." --prerelease
+            gh release create $tag $asset --repo '${{ github.repository }}' --target '${{ github.sha }}' --title "S Rank Sentinel ${{ steps.version.outputs.value }}" --notes "Select Modern 3 / Obsidian under Theme for the active hunt dashboard, illustrated Kaiser Behemoth, queue portraits, expansion switches, tagging controls and rounded history chart. Existing themes and hunt settings are preserved. Open Hunt controls for advanced options and recovery." --prerelease
             if ($LASTEXITCODE -ne 0) { throw "Failed to create $tag." }
           }
 

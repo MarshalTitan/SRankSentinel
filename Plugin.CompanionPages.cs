@@ -23,7 +23,7 @@ public sealed partial class Plugin
                 : $"Could not enable {companionEnableName}: {CompanionPluginActivation.Detail(completed.Exception!.GetBaseException())}";
             companionEnableTask = null;
         }
-        var installed = pi?.InstalledPlugins?.ToArray() ?? [];
+        var installed = config.WindowTheme == Obsidian.Theme ? ObsidianPlugins() : pi?.InstalledPlugins?.ToArray() ?? [];
         var movementReady = CompanionPlugins.Find(installed, CompanionPlugins.All[0])?.IsLoaded == true
             && vnav?.IsReadySafe() == true;
         var worldTravelReady = lifestream?.HasRequiredIpc == true;
