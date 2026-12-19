@@ -30,6 +30,9 @@ public sealed partial class Plugin
     private ObsidianArtwork? huntArtwork;
     private ObsidianSignal[]? sources;
     private IExposedPlugin[]? companionSnapshot;
+    private int companionInventoryDirty;
+    private void CompanionInventoryChanged(IActivePluginsChangedEventArgs _) =>
+        Interlocked.Exchange(ref companionInventoryDirty, 1);
     private HuntDisplay? display;
     private HuntAlertSnapshot? observedTarget, observedNext;
     private long nextProviders, nextPresentation, nextChart, nextQueue;
@@ -43,18 +46,21 @@ public sealed partial class Plugin
     private IExposedPlugin[] ObsidianPlugins()
     {
         var now = Environment.TickCount64;
-        if (sources != null && now < nextProviders) return companionSnapshot ?? [];
+        if (Interlocked.Exchange(ref companionInventoryDirty, 0) == 0 && sources != null && now < nextProviders)
+            return companionSnapshot ?? [];
+        combatCardRefresh = default;
+        activationHints?.Clear();
         nextProviders = now + 2000;
         sources ??= new ObsidianSignal[2];
         try
         {
-            companionSnapshot = pi?.InstalledPlugins?.ToArray();
+            companionSnapshot = pi?.InstalledPlugins?.Where(plugin => CompanionPlugins.IsSupported(plugin.InternalName)).ToArray();
             for (int i = 0; i < 2; i++)
             {
                 var companion = CompanionPlugins.All[i + 2];
                 var loaded = CompanionPlugins.Find(companionSnapshot ?? [], companion);
                 var watching = i == 0 ? config.EnableHuntAlertsFallback : config.EnableSonarFallback;
-                var state = companionSnapshot == null ? "Unknown" : loaded == null ? "Missing" : !loaded.IsLoaded ? "Disabled" : !watching ? "Off" : "Loaded";
+                var state = companionSnapshot == null ? "Unknown" : loaded == null ? "Missing" : !loaded.IsLoaded ? "Disabled" : !CompanionPlugins.Usable(loaded) ? "Incompatible" : !watching ? "Off" : "Loaded";
                 sources[i] = new(companion.Name, state == "Loaded" ? Mint : state == "Unknown" ? Muted : Gold,
                     $"{companion.Name} · {state}\nLoaded indicates plugin availability. Report delivery is unverified.");
             }

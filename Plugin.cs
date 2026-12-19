@@ -372,6 +372,7 @@ public sealed partial class Plugin : IDalamudPlugin
         chat.LogMessage += OnNormalSPresenceLog;
         clientState.ZoneInit += OnNormalSZoneInit;
         framework.Update += OnFrameworkUpdate;
+        pi.ActivePluginsChanged += CompanionInventoryChanged;
         pi.UiBuilder.Draw += DrawUi;
         pi.UiBuilder.OpenMainUi += OpenConfig;
         pi.UiBuilder.OpenConfigUi += OpenConfig;
@@ -422,6 +423,7 @@ public sealed partial class Plugin : IDalamudPlugin
         chat.LogMessage -= OnNormalSPresenceLog;
         clientState.ZoneInit -= OnNormalSZoneInit;
         framework.Update -= OnFrameworkUpdate;
+        pi.ActivePluginsChanged -= CompanionInventoryChanged;
         pi.UiBuilder.Draw -= DrawUi;
         obsidianFonts?.Dispose();
         pi.UiBuilder.OpenMainUi -= OpenConfig;

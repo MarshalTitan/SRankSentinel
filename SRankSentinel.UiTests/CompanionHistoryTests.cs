@@ -90,9 +90,58 @@ internal static partial class Program
         ((ExposedPluginFixture)installed[1]).IsOutdated = true;
         Check(CompanionPluginActivation.UnavailableReason(installed[1])!.StartsWith("Update"), "Outdated plugins must not enable.");
         ((RecordingPluginInterface)pi).InstalledPlugins = [];
+        typeof(Plugin).GetMethod("CompanionInventoryChanged", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(plugin, [null]);
         for (var frame = 0; frame < 3; frame++) ConsumerFrame(plugin);
+        Check(((IExposedPlugin[])typeof(Plugin).GetField("companionSnapshot", BindingFlags.NonPublic | BindingFlags.Instance)!
+            .GetValue(plugin)!).Length == 0, "Plugin removal left the card inventory stale.");
         Check(ImGui.GetDrawData().TotalVtxCount > 0, "Missing-plugin state did not render.");
     });
+
+    private static void TestCompanionRequirements()
+    {
+        static IExposedPlugin Alert(string name, bool loaded, bool outdated = false)
+        {
+            var plugin = DispatchProxy.Create<IExposedPlugin, ExposedPluginFixture>();
+            var fixture = (ExposedPluginFixture)plugin;
+            fixture.InternalName = name;
+            fixture.IsLoaded = loaded;
+            fixture.IsOutdated = outdated;
+            return plugin;
+        }
+
+        var config = new Configuration();
+        foreach (var assist in new[] { false, true })
+        foreach (var rotation in Enum.GetValues<CombatRotationProvider>())
+        foreach (var hunt in new[] { false, true })
+        foreach (var sonar in new[] { false, true })
+        foreach (var watchHunt in new[] { false, true })
+        foreach (var watchSonar in new[] { false, true })
+        {
+            config.FullCombatAssist = assist;
+            config.RotationProvider = rotation;
+            config.EnableHuntAlertsFallback = watchHunt;
+            config.EnableSonarFallback = watchSonar;
+            IExposedPlugin[] installed = [Alert("HuntAlerts", hunt), Alert("SonarPlugin", sonar)];
+            bool alerts = CompanionPlugins.HasAnnouncements(config, installed);
+            Check(alerts == (hunt && watchHunt || sonar && watchSonar), "An unwatched or disabled source satisfied readiness.");
+            foreach (var companion in CompanionPlugins.All)
+            {
+                var expected = companion.Name switch
+                {
+                    "HuntAlerts" or "Sonar" => !alerts,
+                    "BossMod" => assist,
+                    "Wrath Combo" => assist && rotation == CombatRotationProvider.WrathCombo,
+                    "Rotation Solver Reborn" => assist && rotation == CombatRotationProvider.RotationSolverReborn,
+                    _ => true,
+                };
+                Check(companion.Needed(config, alerts) == expected, companion.Name + " dependency did not follow the active mode.");
+            }
+        }
+        Check(!CompanionPlugins.HasAnnouncements(config, [Alert("Sonar", true, true)]), "An incompatible source claimed readiness.");
+        Check(CompanionPlugins.HasAnnouncements(config, [Alert("SonarPlugin", false), Alert("Sonar", true)]),
+            "Disabled copy hid the loaded announcement provider.");
+        Check(!CompanionPlugins.HasAnnouncements(config, []), "Missing sources claimed readiness.");
+    }
 
     private static void TestActivationContract()
     {
@@ -329,9 +378,7 @@ internal static partial class Program
             var page = FindWindow(Plugin.ConfigurationWindowId, "##Modern2Page");
             Check(page.ContentSize.X <= page.Size.X + 1f && !page.ScrollbarX,
                 $"Companion page overflow at {size.X}/{scale}/{state}.");
-            var background = state == "loaded"
-                ? Vector4.Lerp(SentinelModernPalette.Surface, new(0.40f, 0.80f, 0.57f, 1f), 0.13f)
-                : SentinelModernPalette.Surface;
+            var background = Obsidian.Color(state == "loaded" ? 0x12362cu : 0x3b1e23u);
             var expected = ImGui.ColorConvertFloat4ToU32(background);
             var vertices = page.DrawList.VtxBuffer;
             var coloured = 0;

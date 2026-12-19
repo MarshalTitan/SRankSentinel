@@ -6,6 +6,16 @@ namespace SRankSentinel;
 internal sealed record CompanionPlugin(string Name, string[] InternalNames, string Role, string Setup, bool Required = false, string? CombatRole = null)
 {
     internal bool AlertProvider => !Required && CombatRole is null;
+
+    // The installed state and the active mode answer different questions. A loaded
+    // integration may still lack its IPC or game prerequisites.
+    internal bool Needed(Configuration config, bool hasAnnouncements)
+    {
+        if (Required) return true;
+        if (AlertProvider) return !hasAnnouncements;
+        if (!config.FullCombatAssist) return false;
+        return Name == "BossMod" || Name == CompanionPlugins.SelectedRotation(config);
+    }
 }
 
 internal static class CompanionPlugins
@@ -13,13 +23,13 @@ internal static class CompanionPlugins
     internal static readonly CompanionPlugin[] All =
     [
         new("vnavmesh", ["vnavmesh"], "Required for automatic movement",
-            "Enable vnavmesh. SRankSentinel requests navigation when needed.", Required: true),
+            "Provides navigation to the active hunt when a route is available.", Required: true),
         new("Lifestream", ["Lifestream"], "Required for World travel",
-            "Install or enable Lifestream for World travel. Hunts pause while it is unavailable.", Required: true),
+            "Handles World travel. Hunts pause while travel is unavailable.", Required: true),
         new("HuntAlerts", ["HuntAlerts"], "S-rank alert provider",
-            "Enable S-rank announcements for your data center. Keep at least one alert provider enabled."),
+            "Check S-rank announcements for your data center in HuntAlerts settings."),
         new("Sonar", ["SonarPlugin", "Sonar"], "S-rank alert provider",
-            "Enable S-rank chat announcements and map links for your data center."),
+            "Check S-rank chat announcements and map links in Sonar settings."),
         new("BossMod", ["BossMod"], "Mechanic awareness and movement",
             "Provides encounter mechanic awareness and AI movement/avoidance during Full Combat Assist.", CombatRole: "FULL COMBAT ASSIST"),
         new("Wrath Combo", ["WrathCombo"], "Optional job rotation",
@@ -31,8 +41,27 @@ internal static class CompanionPlugins
     internal static bool IsSupported(string name) => All.Any(plugin =>
         plugin.InternalNames.Contains(name, StringComparer.Ordinal));
 
-    internal static IExposedPlugin? Find(IEnumerable<IExposedPlugin> installed, CompanionPlugin companion) =>
-        installed.FirstOrDefault(plugin => companion.InternalNames.Contains(plugin.InternalName, StringComparer.Ordinal));
+    internal static string SelectedRotation(Configuration config) =>
+        config.RotationProvider == CombatRotationProvider.RotationSolverReborn ? "Rotation Solver Reborn" : "Wrath Combo";
+
+    internal static bool Usable(IExposedPlugin? plugin) =>
+        plugin is { IsLoaded: true, IsBanned: false, IsOutdated: false, IsDecommissioned: false };
+
+    internal static bool HasAnnouncements(Configuration config, IExposedPlugin[] installed) =>
+        (config.EnableHuntAlertsFallback && Usable(Find(installed, All[2]))) ||
+        (config.EnableSonarFallback && Usable(Find(installed, All[3])));
+
+    internal static IExposedPlugin? Find(IExposedPlugin[] installed, CompanionPlugin companion)
+    {
+        IExposedPlugin? match = null;
+        foreach (var plugin in installed)
+        {
+            if (Array.IndexOf(companion.InternalNames, plugin.InternalName) < 0) continue;
+            if (Usable(plugin)) return plugin;
+            match ??= plugin;
+        }
+        return match;
+    }
 }
 
 /// <summary>

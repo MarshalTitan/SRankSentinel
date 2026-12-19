@@ -17,31 +17,31 @@ public sealed partial class Plugin
     {
         if (companionEnableTask is { IsCompleted: true } completed)
         {
+            Interlocked.Exchange(ref companionInventoryDirty, 1);
             companionEnableStatus = completed.IsCompletedSuccessfully
                 ? $"{companionEnableName} enabled."
+                : completed.IsCanceled ? $"Enabling {companionEnableName} was cancelled."
                 : $"Could not enable {companionEnableName}: {CompanionPluginActivation.Detail(completed.Exception!.GetBaseException())}";
             companionEnableTask = null;
         }
-        var installed = config.WindowTheme == Obsidian.Theme ? ObsidianPlugins() : pi?.InstalledPlugins?.ToArray() ?? [];
-        var movementReady = CompanionPlugins.Find(installed, CompanionPlugins.All[0])?.IsLoaded == true
+        var installed = ObsidianPlugins();
+        var movementReady = CompanionPlugins.Usable(CompanionPlugins.Find(installed, CompanionPlugins.All[0]))
             && vnav?.IsReadySafe() == true;
-        var worldTravelReady = lifestream?.HasRequiredIpc == true;
-        var alertsReady = CompanionPlugins.All.Any(companion => companion.AlertProvider &&
-            CompanionPlugins.Find(installed, companion)?.IsLoaded == true &&
-            (companion.Name == "HuntAlerts" ? config.EnableHuntAlertsFallback : config.EnableSonarFallback));
+        var worldTravelReady = CompanionPlugins.Usable(CompanionPlugins.Find(installed, CompanionPlugins.All[1]))
+            && lifestream?.HasRequiredIpc == true;
+        var alertsReady = CompanionPlugins.HasAnnouncements(config, installed);
         RefreshCombatCardDetails(installed);
-        var rotationName = config.RotationProvider == CombatRotationProvider.RotationSolverReborn
-            ? "Rotation Solver Reborn" : "Wrath Combo";
+        var rotationName = CompanionPlugins.SelectedRotation(config);
         var boss = CompanionPlugins.Find(installed, CompanionPlugins.All[4]);
         var selectedRotation = CompanionPlugins.All.First(c => c.Name == rotationName);
         var solo = false;
         try { solo = SoloAssistAllowed; }
         catch { /* Services may not yet be available; readiness remains conservative. */ }
         var readiness = new PluginModeReadiness(movementReady, worldTravelReady, alertsReady, solo,
-            boss?.IsLoaded == true ? combatCardDetails?.GetValueOrDefault("BossMod") switch {
+            CompanionPlugins.Usable(boss) ? combatCardDetails?.GetValueOrDefault("BossMod") switch {
                 "Ready for the exact active mark" => null, var detail => detail ?? "Checking BossMod readiness" }
                 : "BossMod is not enabled",
-            CompanionPlugins.Find(installed, selectedRotation)?.IsLoaded == true
+            CompanionPlugins.Usable(CompanionPlugins.Find(installed, selectedRotation))
                 ? combatCardDetails?.GetValueOrDefault(rotationName) switch {
                     "Rotation ready for this job" => null, var detail => detail ?? "Checking rotation readiness" }
                 : rotationName + " is not enabled", rotationName);
@@ -54,21 +54,21 @@ public sealed partial class Plugin
         ImGui.Spacing();
         if (UiSection("Plugins.Normal", "NORMAL TAGGING"))
         {
-            ImGui.TextWrapped("vnavmesh supplies movement; Lifestream supplies automated World travel. Keep at least one functioning HuntAlerts or Sonar announcement provider enabled. Combat plugins are not required.");
+            ImGui.TextWrapped("Normal tagging requires vnavmesh, Lifestream and either HuntAlerts or Sonar. A loaded plugin can still be waiting for navigation, World travel or announcements.");
             foreach (var companion in CompanionPlugins.All.Where(c => c.CombatRole is null))
             {
-                DrawCompanionCard(companion, CompanionPlugins.Find(installed, companion));
+                DrawCompanionCard(companion, CompanionPlugins.Find(installed, companion), alertsReady);
                 ImGui.Spacing();
             }
         }
         if (UiSection("Plugins.Combat", "FULL COMBAT ASSIST"))
         {
-            ImGui.TextWrapped("Uses the four normal integrations above, BossMod AI and one selected rotation provider: Wrath Combo OR Rotation Solver Reborn. Do not enable both rotations. Expanding this section does not enable combat assist.");
+            ImGui.TextWrapped("Full Combat Assist also requires BossMod AI and the selected rotation provider. Use Wrath Combo or Rotation Solver Reborn, never both. Expanding this section leaves the assist setting unchanged.");
             ImGui.TextWrapped(config.FullCombatAssist ? readiness.CombatLabel : "Optional mode is off. Missing combat integrations do not affect Normal Tagging.");
             ImGui.TextWrapped("The current RSR handoff remains unavailable until its IPC can verify job readiness and exclusive rotation control. SRank keeps safe tagging when a selected provider cannot pass its checks.");
             foreach (var companion in CompanionPlugins.All.Where(c => c.CombatRole is not null))
             {
-                DrawCompanionCard(companion, CompanionPlugins.Find(installed, companion));
+                DrawCompanionCard(companion, CompanionPlugins.Find(installed, companion), alertsReady);
                 ImGui.Spacing();
             }
         }
@@ -89,7 +89,7 @@ public sealed partial class Plugin
         combatCardDetails ??= new();
         combatCardDetails.Clear();
         foreach (var companion in CompanionPlugins.All.Where(c => c.CombatRole is not null &&
-            CompanionPlugins.Find(installed, c)?.IsLoaded == true))
+            CompanionPlugins.Usable(CompanionPlugins.Find(installed, c))))
         {
             try
             {
@@ -108,17 +108,28 @@ public sealed partial class Plugin
         objects.SearchById(identifiedMarkGameObjectId) is Dalamud.Game.ClientState.Objects.Types.IBattleChara target &&
         IsExactCheckpointMark(target) ? target.BaseId : 0;
 
-    private void DrawCompanionCard(CompanionPlugin companion, IExposedPlugin? plugin)
+    private Dictionary<string, string?>? activationHints;
+    private void DrawCompanionCard(CompanionPlugin companion, IExposedPlugin? plugin, bool alertsReady)
     {
         var loaded = plugin?.IsLoaded == true;
+        var usable = CompanionPlugins.Usable(plugin);
+        var needed = companion.Needed(config, alertsReady);
         var incompatible = plugin is not null && (plugin.IsOutdated || plugin.IsBanned || plugin.IsDecommissioned);
-        var status = incompatible ? "INCOMPATIBLE" : loaded ? "LOADED" : plugin is null ? "NOT INSTALLED" : "DISABLED";
-        var reason = plugin is not null && !loaded ? CompanionPluginActivation.UnavailableReason(plugin) : null;
+        var status = companionSnapshot is null ? "UNKNOWN" : incompatible ? "INCOMPATIBLE" :
+            loaded ? "LOADED" : plugin is null ? "NOT INSTALLED" : "DISABLED";
+        string? reason = null;
+        if (plugin is not null && !loaded)
+        {
+            activationHints ??= new();
+            if (!activationHints.TryGetValue(companion.Name, out reason))
+                activationHints[companion.Name] = reason = CompanionPluginActivation.UnavailableReason(plugin);
+        }
         var readiness = companion.CombatRole is not null && loaded
             ? combatCardDetails?.GetValueOrDefault(companion.Name) ?? "Checking readiness"
             : "Readiness depends on the selected mode and available IPC";
-        var requirement = companion.CombatRole is { } role ? "Optional: " + role
-            : companion.Required ? "Required for this mode" : "Alert provider";
+        var requirement = companion.AlertProvider
+            ? alertsReady ? "Announcement requirement met" : "One announcement provider required"
+            : companion.Required ? companion.Role : needed ? "Required for Full Combat Assist" : "Optional for this setup";
         var details = new List<string> { requirement, readiness };
         if (plugin is not null)
         {
@@ -138,7 +149,8 @@ public sealed partial class Plugin
                     companionEnableStatus = $"Could not open {companion.Name} settings: {exception.Message}";
                 }
             }) : null;
-            installer = null;
+            if (!incompatible) installer = null;
+            else if (action is null) { action = installer; installer = null; }
         }
         else if (plugin is not null)
         {
@@ -155,9 +167,14 @@ public sealed partial class Plugin
             installer = null;
         }
 
-        SentinelStatusCard.Draw(companion.Name, companion.Name, status,
-            incompatible ? SentinelCardTone.Error : loaded ? SentinelCardTone.Enabled : SentinelCardTone.Neutral, ControlScale,
-            companion.Setup, details, action, installer);
+        var description = companion.Setup;
+        if (!usable && needed && companionSnapshot is not null)
+            description = requirement + " · " + description;
+        else if (usable && companion.AlertProvider &&
+            !(companion.Name == "HuntAlerts" ? config.EnableHuntAlertsFallback : config.EnableSonarFallback))
+            description = "Report monitoring is off for this provider.";
+        SentinelStatusCard.DrawPlugin(companion.Name, companion.Name, status, usable,
+            needed && companionSnapshot is not null, ControlScale, description, details, action, installer);
     }
 
     private static bool CompanionButton(string id, string label, float width) =>

@@ -143,6 +143,12 @@ locally from the confirmed hunt and keeps the displayed world, zone, instance an
 live. Adjust brightness and compact mode or disable illustrations under **Theme**.
 Hunting continues if artwork is unavailable.
 
+**Plugins** uses emerald rows for loaded companions. Red rows identify missing requirements.
+Enable either HuntAlerts or Sonar and configure announcements for your data center. An
+unused alternative stays neutral. Full Combat Assist additionally requires BossMod and
+your selected rotation provider. Read the readiness message before starting a hunt.
+Loading a plugin alone cannot confirm report delivery or job support.
+
 **Plugins** shows vnavmesh, Lifestream, HuntAlerts, and Sonar, their live status and setup needs,
 and settings/installer actions. Installed, disabled plugins can be enabled explicitly when
 Dalamud's default collection allows it. Collection-managed or unavailable plugins use the

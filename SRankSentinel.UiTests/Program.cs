@@ -60,6 +60,7 @@ internal static partial class Program
             Test("Modern header dragging and native resizing preserve placement", TestDragAndResize);
             Test("Dalamud reduced motion disables decorative animation", TestReducedMotion);
             Test("mouse-click navigation labels stop following the pointer; navigation focus retains labels", TestNavigationTooltips);
+            Test("dependency cards follow watched sources, assist mode, and selected rotation", TestCompanionRequirements);
             Test("Plugins list includes all companions and handles disabled, missing, and loaded states", TestCompanionPlugins);
             Test("Dalamud activation contracts match the API-15 installer", TestActivationContract);
             Test("history deduplicates reports, separates respawns, and persists bounded records", TestHistoryPersistence);
