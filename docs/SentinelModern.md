@@ -1,6 +1,6 @@
 # Sentinel Modern integration
 
-SRankSentinel 0.8.1.0 pins SentinelCore and Core.UI to 0.5.1.1.
+SRankSentinel 0.8.2.0 pins SentinelCore and Core.UI to 0.6.0.1.
 `sentinelcore-packages.json` records the release URL, commit and SHA-256 digest for
 each package. Both package references use exact version constraints and
 `packages.lock.json` records the NuGet content hashes. `NuGet.Config` maps those IDs to the verified offline
@@ -21,7 +21,7 @@ dotnet build SRankSentinel.csproj -c Release --no-restore
 ./.github/scripts/Prepare-UiTestFont.ps1 -Destination "$env:TEMP/Sentinel-FontAwesomeFreeSolid.otf"
 $env:DALAMUD_ICON_FONT = "$env:TEMP/Sentinel-FontAwesomeFreeSolid.otf"
 dotnet run --project SRankSentinel.UiTests -c Release
-./.github/scripts/Validate-Package.ps1 -PackagePath bin/Release/SRankSentinel/latest.zip -ExpectedVersion 0.8.1.0
+./.github/scripts/Validate-Package.ps1 -PackagePath bin/Release/SRankSentinel/latest.zip -ExpectedVersion 0.8.2.0
 ```
 
 The font preparation script verifies the official Dalamud Font Awesome asset from a pinned

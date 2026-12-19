@@ -130,7 +130,7 @@ jobs:
             Write-Host "Revalidating the existing immutable release for this exact source."
           }
           else {
-            gh release create $tag $asset --repo '${{ github.repository }}' --target '${{ github.sha }}' --title "S Rank Sentinel ${{ steps.version.outputs.value }}" --notes "Obsidian now includes all 47 S and 3 SS hunt illustrations and matching queue portraits. Adjust text size, brightness and artwork under Theme. The same graphite and emerald controls now cover every page. Saved themes and hunt settings are preserved." --prerelease
+            gh release create $tag $asset --repo '${{ github.repository }}' --target '${{ github.sha }}' --title "S Rank Sentinel ${{ steps.version.outputs.value }}" --notes "Adds optional local Rewind diagnostics, personal S credit signals and a read-only activity check for Goals. Existing hunt, history, configuration and artwork behavior is preserved." --prerelease
             if ($LASTEXITCODE -ne 0) { throw "Failed to create $tag." }
           }
 

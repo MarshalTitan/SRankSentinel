@@ -7,21 +7,21 @@ const assert = (condition, message) => { if (!condition) throw new Error(message
 const project = read("SRankSentinel.csproj");
 const pin = JSON.parse(read("sentinelcore-packages.json"));
 const locked = JSON.parse(read("packages.lock.json")).dependencies["net10.0-windows7.0"];
-assert(pin.version === "0.5.1.1" && pin.release === "v0.5.1.1" &&
-  pin.commit === "0900fafbf2caef3ed7ea4178ae0ca53d4258c299", "Wrong Core release pin.");
+assert(pin.version === "0.6.0.1" && pin.release === "v0.6.0.1" &&
+  pin.commit === "aa896d6f9c7f5e16815eff80f18f1d06d3a22371", "Wrong Core release pin.");
 const expected = {
-  "MarshalTitan.SentinelCore": "a4735c10b2418c97740266ebc77e62e2e40ba01d068721278523a5e5c4b04548",
-  "MarshalTitan.SentinelCore.UI": "9fb097db5cfb4798997a01796ca6fa11e1374a644c31bfb79a9fbb53ef8b48d5"
+  "MarshalTitan.SentinelCore": "8e85f6154e1c775dc00db71de4f33cac29e2335a860ccfbd2659d563400e18a4",
+  "MarshalTitan.SentinelCore.UI": "e52a70ed3326941149f7daf19cdc2c64c1c6139022303ec987e10df603256c1c"
 };
 assert(pin.packages.length === 2, "Only Core and Core.UI are required.");
 for (const [id, hash] of Object.entries(expected)) {
   const packagePin = pin.packages.find(p => p.id === id);
   assert(packagePin?.sha256 === hash && packagePin.url ===
-    `https://github.com/MarshalTitan/SentinelCore/releases/download/v0.5.1.1/${id}.0.5.1.1.nupkg`,
+    `https://github.com/MarshalTitan/SentinelCore/releases/download/v0.6.0.1/${id}.0.6.0.1.nupkg`,
     `Wrong published package/hash: ${id}`);
-  assert(project.includes(`<PackageReference Include="${id}" Version="[0.5.1.1]" />`),
+  assert(project.includes(`<PackageReference Include="${id}" Version="[0.6.0.1]" />`),
     `Reference must pin exact published version: ${id}`);
-  assert(locked[id]?.resolved === "0.5.1.1" && locked[id]?.requested === "[0.5.1.1, 0.5.1.1]",
+  assert(locked[id]?.resolved === "0.6.0.1" && locked[id]?.requested === "[0.6.0.1, 0.6.0.1]",
     `Dependency lock must pin exact published version: ${id}`);
 }
 assert(!project.includes("SentinelCore.Dalamud") && !project.includes("<ProjectReference"),
@@ -59,7 +59,7 @@ assert(ui.includes("config.ModernWindowCollapsed ? headerHeight : ModernMinimumW
   ui.includes("Vector2.Max(new Vector2(480f, 520f), SentinelModernAppLayout.MinimumWindowSize(hasActionDock: true))") &&
   ui.includes("Layout = SentinelModernAppLayoutOptions.Compact") &&
   !/HeaderHeight\s*=|AllowStackedNavigation|CompactBreakpoint|IsCompact/.test(ui),
-  "Use Core 0.5.1.1's default non-stacking application layout, with a Core-audited 480x520 expanded minimum.");
+  "Use Core 0.6.0.1's default non-stacking application layout, with a Core-audited 480x520 expanded minimum.");
 for (const helper of ["DrawEnabledControl", "DrawExpansionControls", "DrawDistanceControls",
   "DrawRecoveryControls"]) {
   assert(ui.split(helper + "();").length >= 3, `Themes must share ${helper}`);
@@ -766,6 +766,32 @@ const reviewedOrdinaryPresencePatches = {
 const baseline = JSON.parse(read("docs/sentinel-modern-hunt-baseline.json"));
 for (const [path, expectedHash] of Object.entries(baseline.sha256)) {
   let source = read(path);
+  // Remove only these exact observer insertions before hashing the established gameplay sources.
+  if (path === "Plugin.cs") {
+    for (const [observed, original] of [
+      ["using Dalamud.Bindings.ImGui;\nusing SentinelCore.Diagnostics;", "using Dalamud.Bindings.ImGui;"],
+      ["        StartFaloopWithSavedAuthentication();\n        OpenDiagnostics();", "        StartFaloopWithSavedAuthentication();"],
+      ["        fullAssist.End(\"Plugin unloading\");\n        CloseDiagnostics();", "        fullAssist.End(\"Plugin unloading\");"],
+      ["            RestorePersistentQueueOnFrameworkThread();\n            ObserveEnabled();", "            RestorePersistentQueueOnFrameworkThread();"],
+      ["            RestorePersistentQueue();\n            ObserveQueueDepth();", "            RestorePersistentQueue();"],
+      ["        config.PendingAlerts = pendingAlerts.Select(PersistedHuntAlert.From).ToList();\n        ObserveQueueDepth();", "        config.PendingAlerts = pendingAlerts.Select(PersistedHuntAlert.From).ToList();"],
+      ["        log.Information(\"State -> {State}: {Message}\", next, message);\n        ObserveTransition(previous, next, exitSource);", "        log.Information(\"State -> {State}: {Message}\", next, message);"],
+      ["            log.Error(ex, \"S Rank Sentinel state machine failed; retaining the active hunt safely.\");\n            signals?.Emit(SignalKind.Error);", "            log.Error(ex, \"S Rank Sentinel state machine failed; retaining the active hunt safely.\");"],
+      ["        returnWatchdogWarning = true;\n        signals?.Emit(SignalKind.TimedOut);", "        returnWatchdogWarning = true;"],
+      ["        var pathTask = vnav.PathfindSafe(player, target, useFlight);\n        signals?.Emit(SignalKind.NavigationRequested);\n        if (pathTask is null) signals?.Emit(SignalKind.NavigationFailed);", "        var pathTask = vnav.PathfindSafe(player, target, useFlight);"],
+      ["            vnav.StopSafe(\"reported-coordinate scan range reached\");\n            signals?.Emit(SignalKind.NavigationSucceeded);", "            vnav.StopSafe(\"reported-coordinate scan range reached\");"],
+      ["        vnav.StopSafe(\"actual hunt entity became visible during local coordinate approach\");\n        signals?.Emit(SignalKind.Arrived);", "        vnav.StopSafe(\"actual hunt entity became visible during local coordinate approach\");"],
+      ["        approachEarlyStops++;\n        signals?.Emit(SignalKind.NavigationFailed);\n        signals?.Emit(SignalKind.Recovery);", "        approachEarlyStops++;"],
+      ["    private void TickWaitForTerritory(DateTime now)\n    {\n        if (current is null)\n            return;\n        if (!travel.IsBusy && clientState.TerritoryType == current.TerritoryId)\n        {\n            signals?.Emit(SignalKind.TeleportSucceeded);", "    private void TickWaitForTerritory(DateTime now)\n    {\n        if (current is null)\n            return;\n        if (!travel.IsBusy && clientState.TerritoryType == current.TerritoryId)\n        {"],
+      ["    private void FailWorldVisit(string reason)\n    {\n        signals?.Emit(SignalKind.TravelFailed);", "    private void FailWorldVisit(string reason)\n    {"],
+      ["        SetState(SentinelState.TeleportToTerritory,\n            $\"Arrived on {targetWorld}; preparing territory teleport\");\n        signals?.Emit(SignalKind.TravelSucceeded);", "        SetState(SentinelState.TeleportToTerritory,\n            $\"Arrived on {targetWorld}; preparing territory teleport\");"],
+      ["        if (TravelTimedOut(now))\n        {\n            signals?.Emit(SignalKind.TeleportFailed);\n            FailCurrent($\"Teleport arrival in territory {current.TerritoryId} timed out\");\n        }", "        if (TravelTimedOut(now))\n            FailCurrent($\"Teleport arrival in territory {current.TerritoryId} timed out\");"],
+    ]) {
+      assert(source.split(observed).length === 2, "Missing or duplicate approved diagnostic hook: " + original);
+      source = source.replace(observed, original);
+    }
+  }
+
   // Isolate the job-readiness hooks before applying the unchanged hunt baseline checks.
   const jobHooks = {
   "Plugin.cs": [
@@ -912,4 +938,4 @@ for (const workflow of ["build.yml", "release.yml"]) {
     assert(content.includes(check), `${workflow} must enforce ${check}`);
   }
 }
-console.log("Sentinel Modern 2 audit passed: exact Core 0.5.1.1 packages, shared UI, passive history hooks, and baseline hunt sources after removing exact reviewed travel changes.");
+console.log("Sentinel Modern 2 audit passed: exact Core 0.6.0.1 packages, shared UI, passive history hooks, and baseline hunt sources after removing exact reviewed travel changes.");

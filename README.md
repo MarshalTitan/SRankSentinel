@@ -154,7 +154,18 @@ data. One Clear History button clears reports and the retained legacy credit bac
 It starts with new alerts; previous suppression records do not imply personal credit.
 History never changes hunt decisions.
 
-The plugin bundles the exact published SentinelCore and SentinelCore.UI 0.5.1.1 packages.
+### Optional local diagnostics
+
+S Rank Sentinel sends typed events through SentinelCore for Rewind. These cover approved
+spawn reports, queue depth, accepted state transitions, travel, the main approach route,
+tag confirmations, recovery and failures. Events exclude text, names, locations, account
+data and credentials. A confirmed S signal is sent only for a new personal S history
+credit. SS hunts, old credits, partial evidence and duplicate receipts never increment
+the S counter in Goals. The read-only `SentinelSRank.Workflow.IsBusy` endpoint lets
+other tools defer suggestions during active hunts. Rewind and Goals are optional.
+Neither is required for hunting.
+
+The plugin bundles the exact published SentinelCore and SentinelCore.UI 0.6.0.1 packages.
 No separately installed SentinelCore plugin is required. See
 [the integration and validation notes](docs/SentinelModern.md) for build instructions.
 

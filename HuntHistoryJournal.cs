@@ -28,6 +28,10 @@ internal sealed class HuntHistoryJournal(Configuration config, Func<string, bool
     internal const int Capacity = 500;
     internal static readonly TimeSpan RewardWindow = TimeSpan.FromSeconds(20);
     private readonly object sync = new();
+    // A fresh credit is observed once, even at capacity and with reward/kill in either order.
+    // No event is emitted while the journal lock is held and no restored credit is replayed.
+    private int pendingSCredits;
+    internal int TakeConfirmedS() => Interlocked.Exchange(ref pendingSCredits, 0);
     // Unconfirmed credit is deliberately session-local: reloading cannot turn an old tag into credit.
     private readonly HashSet<string> taggedThisSession = [];
     private readonly HashSet<string> completedTaggedPulls = [];
@@ -196,6 +200,7 @@ internal sealed class HuntHistoryJournal(Configuration config, Func<string, bool
         entry.Reward = receipt.Reward;
         config.CreditedHistory ??= [];
         config.CreditedHistory.Add(entry with { });
+        if (entry.Rank == "S") Interlocked.Increment(ref pendingSCredits);
         pendingRewards.Remove(entry.Id);
         Trim();
         return true;

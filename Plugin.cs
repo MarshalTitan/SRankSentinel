@@ -1,4 +1,5 @@
 using Dalamud.Bindings.ImGui;
+using SentinelCore.Diagnostics;
 using Dalamud.Game.Chat;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Objects.Enums;
@@ -398,6 +399,7 @@ public sealed partial class Plugin : IDalamudPlugin
 
         RegisterRemoteRecovery(playerState);
         StartFaloopWithSavedAuthentication();
+        OpenDiagnostics();
 
         log.Information(
             "S Rank Sentinel standalone orchestrator loaded; persistent queue restoration is deferred to the first main-thread framework tick.");
@@ -406,6 +408,7 @@ public sealed partial class Plugin : IDalamudPlugin
     public void Dispose()
     {
         fullAssist.End("Plugin unloading");
+        CloseDiagnostics();
         (assistProvider as IDisposable)?.Dispose();
         DisposeRemoteRecovery();
         vnav.StopSafe();
@@ -1774,6 +1777,7 @@ public sealed partial class Plugin : IDalamudPlugin
         try
         {
             RestorePersistentQueueOnFrameworkThread();
+            ObserveEnabled();
             CompleteFaloopLoginIfReady();
             MaintainNormalSPresenceReadiness();
             if (!config.Enabled || !CanRunHuntTick(now))
@@ -1801,6 +1805,7 @@ public sealed partial class Plugin : IDalamudPlugin
         catch (Exception ex)
         {
             log.Error(ex, "S Rank Sentinel state machine failed; retaining the active hunt safely.");
+            signals?.Emit(SignalKind.Error);
             vnav.StopSafe();
             ResetParkingFacingSettleTracking();
             if (current is null)
@@ -1830,6 +1835,7 @@ public sealed partial class Plugin : IDalamudPlugin
         try
         {
             RestorePersistentQueue();
+            ObserveQueueDepth();
             log.Information(
                 "Persistent hunt queue restored on the main framework thread: {Pending} queued hunt(s)",
                 pendingAlerts.Count);
@@ -3049,6 +3055,7 @@ public sealed partial class Plugin : IDalamudPlugin
             return;
 
         returnWatchdogWarning = true;
+        signals?.Emit(SignalKind.TimedOut);
         log.Error("Return recovery watchdog expired after {Seconds}s on {World}; retries will continue with backoff",
             ReturnRecoveryWatchdogSeconds, returnExpectedWorld);
     }
@@ -3083,10 +3090,12 @@ public sealed partial class Plugin : IDalamudPlugin
                 current.CreatureName, targetWorld, current.TerritoryId, current.Instance);
         SetState(SentinelState.TeleportToTerritory,
             $"Arrived on {targetWorld}; preparing territory teleport");
+        signals?.Emit(SignalKind.TravelSucceeded);
     }
 
     private void FailWorldVisit(string reason)
     {
+        signals?.Emit(SignalKind.TravelFailed);
         vnav.StopSafe();
         FailCurrent(reason);
     }
@@ -3142,6 +3151,7 @@ public sealed partial class Plugin : IDalamudPlugin
             return;
         if (!travel.IsBusy && clientState.TerritoryType == current.TerritoryId)
         {
+            signals?.Emit(SignalKind.TeleportSucceeded);
             BeginInstanceCheck();
             return;
         }
@@ -3151,7 +3161,10 @@ public sealed partial class Plugin : IDalamudPlugin
             return;
         }
         if (TravelTimedOut(now))
+        {
+            signals?.Emit(SignalKind.TeleportFailed);
             FailCurrent($"Teleport arrival in territory {current.TerritoryId} timed out");
+        }
     }
 
     private bool NeedsIdyllshireGateway() =>
@@ -3577,6 +3590,7 @@ public sealed partial class Plugin : IDalamudPlugin
         if (distance <= scanRange + ApproachScanTolerance)
         {
             vnav.StopSafe("reported-coordinate scan range reached");
+            signals?.Emit(SignalKind.NavigationSucceeded);
             log.Information(
                 "Within entity scan range for {Mark}: {Distance:0.0}y from the projected report; preferred={Preferred:0.0}y, tolerance={Tolerance:0.0}y; switching to mark detection",
                 current.CreatureName, distance, scanRange, ApproachScanTolerance);
@@ -3782,6 +3796,7 @@ public sealed partial class Plugin : IDalamudPlugin
         mark = visible;
         MarkWasIdentified(visible);
         vnav.StopSafe("actual hunt entity became visible during local coordinate approach");
+        signals?.Emit(SignalKind.Arrived);
         ResetApproachRouteTracking(clearProjectionCandidates: true);
         approachPoint = null;
         LatchTagRequirement(visible, now);
@@ -3871,6 +3886,8 @@ public sealed partial class Plugin : IDalamudPlugin
         var remaining = HorizontalDistance(player, approachPoint.Value);
         approachRouteIsSegment = HorizontalDistance(target, approachPoint.Value) > 2f;
         var pathTask = vnav.PathfindSafe(player, target, useFlight);
+        signals?.Emit(SignalKind.NavigationRequested);
+        if (pathTask is null) signals?.Emit(SignalKind.NavigationFailed);
         if (pathTask is null)
             return false;
 
@@ -4009,6 +4026,8 @@ public sealed partial class Plugin : IDalamudPlugin
         if (approachRecoveryStartedUtc == DateTime.MinValue)
             approachRecoveryStartedUtc = now;
         approachEarlyStops++;
+        signals?.Emit(SignalKind.NavigationFailed);
+        signals?.Emit(SignalKind.Recovery);
         if (!approachStartingEgressActive)
         {
             approachStartingEgressActive = true;
@@ -7690,6 +7709,7 @@ public sealed partial class Plugin : IDalamudPlugin
     {
         PruneKilledAlerts();
         config.PendingAlerts = pendingAlerts.Select(PersistedHuntAlert.From).ToList();
+        ObserveQueueDepth();
         config.KilledAlerts = killedAlerts
             .Select(pair => new KilledHuntRecord { Key = pair.Key, KilledAtUtc = pair.Value })
             .ToList();
@@ -8177,6 +8197,7 @@ public sealed partial class Plugin : IDalamudPlugin
         stateSinceUtc = DateTime.UtcNow;
         status = message;
         log.Information("State -> {State}: {Message}", next, message);
+        ObserveTransition(previous, next, exitSource);
         return true;
     }
 

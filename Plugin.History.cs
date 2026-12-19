@@ -1,4 +1,5 @@
 using Dalamud.Game.Chat;
+using SentinelCore.Diagnostics;
 using Dalamud.Game.Text;
 using Lumina.Excel.Sheets;
 
@@ -28,6 +29,7 @@ public sealed partial class Plugin
                 !IsWithinFreshnessWindow(reported, DateTime.UtcNow))
                 return false;
             var multiple = ReadHistoryTopology(resolvedWorld, territory);
+            signals?.Emit(SignalKind.ReportReceived);
             return History.Spawn(CanonicalizeObservedInstance(new(ss ? "ssrank" : "srank", resolvedWorld, definition.Name,
                 territory, definition.DataId, definition.PreferredAetheryteId, Math.Max(1, instance),
                 0, 0, reported)), source, multiple);
@@ -62,8 +64,11 @@ public sealed partial class Plugin
                  (travel.CurrentInstance <= 0 || travel.CurrentInstance == entry.Instance))));
     }
 
-    private void ObserveHistoryTag(HuntAlertSnapshot? alert, DateTime now, bool firstTagOfPull) =>
+    private void ObserveHistoryTag(HuntAlertSnapshot? alert, DateTime now, bool firstTagOfPull)
+    {
+        signals?.Emit(SignalKind.TagConfirmed);
         ObserveHistory(() => alert is not null && History.Tag(alert, now, firstTagOfPull));
+    }
 
     private void ObserveHistoryKill(HuntAlertSnapshot alert, bool taggedFinalPull, DateTime now) =>
         ObserveHistory(() => History.Kill(alert, taggedFinalPull, now));
@@ -134,6 +139,12 @@ public sealed partial class Plugin
         {
             // A history/config-write failure must never interrupt the existing hunt handler.
             log?.Warning("Could not save passive hunt history: {Error}", exception.Message);
+            signals?.Emit(SignalKind.Warning);
+        }
+        finally
+        {
+            int credits = historyJournal?.TakeConfirmedS() ?? 0;
+            for (int i = 0; i < credits; i++) signals?.Emit(SignalKind.ConfirmedS);
         }
     }
 }

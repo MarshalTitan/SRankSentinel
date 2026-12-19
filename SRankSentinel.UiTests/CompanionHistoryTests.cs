@@ -195,8 +195,19 @@ internal static partial class Program
             if (!rewardFirst)
                 Check(journal.Reward("Coeurl", 813, 1, alert, true, now.AddSeconds(7), "Sack of Nuts"), "Tagged killed hunt did not receive credit.");
             Check(config.CreditedHistory.Count == 1 && config.SpawnHistory[0].CreditedAtUtc is not null, "Credit was not recorded in both views.");
+            Check(journal.TakeConfirmedS() == 1 && journal.TakeConfirmedS() == 0, "A fresh S credit must emit exactly once.");
+            Check(new HuntHistoryJournal(config).TakeConfirmedS() == 0, "Never replay credits on reload.");
             Check(!journal.Reward("Coeurl", 813, 1, alert, true, now.AddSeconds(8), "Sack of Nuts") && config.CreditedHistory.Count == 1,
                 "Repeated reward lines duplicated credit.");
+            Check(journal.TakeConfirmedS() == 0, "A repeated receipt emitted a duplicate event.");
+
+            var ss = alert with { HuntType = "ssrank", ReceivedAtUtc = now.AddHours(4) };
+            var ssJournal = new HuntHistoryJournal(new Configuration());
+            ssJournal.Spawn(ss, "Sonar");
+            ssJournal.Tag(ss, ss.ReceivedAtUtc.AddSeconds(1));
+            ssJournal.Kill(ss, true, ss.ReceivedAtUtc.AddSeconds(6));
+            Check(ssJournal.Reward("Coeurl", 813, 1, ss, true, ss.ReceivedAtUtc.AddSeconds(7), "Sack of Nuts")
+                && ssJournal.TakeConfirmedS() == 0, "An SS credit must never increment the S goal.");
             var reload = JsonSerializer.Deserialize<Configuration>(JsonSerializer.Serialize(config))!;
             Check(reload.CreditedHistory[0].Reward == "Sack of Nuts" && reload.CreditedHistory[0].TaggedAtUtc is not null,
                 "Confirmed tag/credit did not survive reload.");
