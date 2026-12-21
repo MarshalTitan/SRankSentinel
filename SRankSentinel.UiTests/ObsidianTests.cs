@@ -107,6 +107,28 @@ internal static partial class Program
         ImGui.GetIO().FontGlobalScale = 1;
         var capture = Capture(false);
         ImGui.NewFrame(); capture(); ImGui.Render();
+        var originalTheme = config.WindowTheme;
+        config.WindowTheme = (int)SentinelThemeKind.Classic;
+        foreach (var theme in ThemeSpec.BuiltIns.Where(t => t.Kind is SentinelThemeKind.Crystal or SentinelThemeKind.Imperial))
+        {
+            using (Appearance.Preview(theme))
+            {
+                Check(Appearance.Resolve(config.WindowTheme) == Obsidian.Theme, "Managed theme did not replace the Classic shell");
+                foreach (var scale in new[] { 1f, 1.5f })
+                {
+                    ImGui.GetIO().FontGlobalScale = scale;
+                    ImGui.NewFrame();
+                    DrawConsumer(p);
+                    ImGui.Render();
+                    Check(ImGui.GetDrawData().TotalVtxCount > 0 && !ObsidianStyle.Active, "Empty dashboard or leaked style");
+                    ImGui.NewFrame(); capture(); ImGui.Render();
+                    Check(ImGui.GetDrawData().TotalVtxCount > 0, "Missing themed hunt cards");
+                }
+            }
+            Check(!Appearance.Managed && config.WindowTheme == (int)SentinelThemeKind.Classic, "A preview overwrote the saved local theme");
+        }
+        config.WindowTheme = originalTheme;
+        ImGui.GetIO().FontGlobalScale = 1;
         Check(config.Enabled && config.HistoryDays == 14 && !config.FullCombatAssist, "Drawing changed hunt policy");
     });
 }

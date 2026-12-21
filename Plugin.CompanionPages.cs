@@ -268,9 +268,9 @@ public sealed partial class Plugin
         }
         if (inlineLegend)
             ImGui.SameLine(ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X - legendWidth);
-        ImGui.TextColored(SentinelModernPalette.Accent, untagged);
+        ImGui.TextColored(HuntHistoryActivity.UntaggedColor, untagged);
         ImGui.SameLine();
-        ImGui.TextColored(SentinelModernPalette.Teal, tagged);
+        ImGui.TextColored(HuntHistoryActivity.TaggedColor, tagged);
         HuntHistoryActivity.Draw(days, scale);
     }
 

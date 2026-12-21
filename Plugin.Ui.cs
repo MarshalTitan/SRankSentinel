@@ -14,7 +14,6 @@ public sealed partial class Plugin
     // with enough consumer width for the header and 520 logical pixels for usable pages.
     internal static Vector2 ModernMinimumWindowSize =>
         Vector2.Max(new Vector2(480f, 520f), SentinelModernAppLayout.MinimumWindowSize(hasActionDock: true));
-    private static readonly string[] WindowThemes = ["Classic", "Modern 2", "Modern 3 / Obsidian"];
     private readonly SentinelModernStyleScope modernStyle = new();
     private readonly SentinelModernAppShellState modernShell = new();
     private readonly Func<ImFontPtr> modernIconFont = static () => UiBuilder.IconFont;
@@ -37,9 +36,12 @@ public sealed partial class Plugin
         if (!configOpen)
             return;
 
-        var obsidian = config.WindowTheme == Obsidian.Theme;
+        var theme = Appearance.Resolve(config.WindowTheme);
+        var obsidian = theme == Obsidian.Theme;
         using var style = obsidian ? ObsidianStyle.Push(config.Design, obsidianFonts) : default;
-        modernUiFrame = obsidian || config.WindowTheme == (int)SentinelThemeKind.Modern;
+        modernUiFrame = obsidian || theme == (int)SentinelThemeKind.Modern;
+        using var classicStyle = !modernUiFrame && Appearance.Managed
+            ? SentinelStyleScope.PushWindow(ImGuiHelpers.GlobalScale) : null;
         var scale = ImGuiHelpers.GlobalScale;
         if (modernUiFrame)
             modernStyle.PushAppShell(ControlScale);
@@ -213,7 +215,7 @@ public sealed partial class Plugin
     {
         if (SentinelModernActionDock.PrimaryButton("SRankSentinel.SwitchToClassic", "Use Classic Theme",
                 new Vector2(170f, 34f) * ImGuiHelpers.GlobalScale, ImGuiHelpers.GlobalScale))
-            SetWindowTheme((int)SentinelThemeKind.Classic);
+            ChooseWindowTheme((int)SentinelThemeKind.Classic);
     }
 
     private void DrawModernContent()
@@ -227,7 +229,7 @@ public sealed partial class Plugin
             case ConfigurationPage.Theme:
                 SentinelModernActionDock.Status("Sentinel Modern 2 is active.");
                 if (ImGui.Button("Use Modern 3 / Obsidian"))
-                    SetWindowTheme(Obsidian.Theme);
+                    ChooseWindowTheme(Obsidian.Theme);
                 ImGui.TextWrapped("Use the button below to switch to Classic Theme.");
                 break;
             case ConfigurationPage.Plugins:
@@ -461,12 +463,16 @@ public sealed partial class Plugin
 
     private void DrawAppearanceControls()
     {
-        var selected = config.WindowTheme;
-        ImGui.TextWrapped("Window theme");
-        ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X);
-        if (ImGui.Combo("##WindowTheme", ref selected, WindowThemes, WindowThemes.Length))
+        var selected = Appearance.Resolve(config.WindowTheme);
+        if (ObsidianStyle.SelectTheme(ref selected))
             SetWindowTheme(selected);
-        ImGui.TextWrapped("Classic keeps all settings on one page. Modern 2 and Obsidian use separate pages.");
+        ImGui.TextWrapped("Choose additional themes and customize your appearance in Sentinel Hub.");
+    }
+
+    private void ChooseWindowTheme(int selected)
+    {
+        Appearance.ChooseLocal(selected);
+        SetWindowTheme(selected);
     }
 
     private void SetWindowTheme(int selected)
@@ -522,7 +528,7 @@ public sealed partial class Plugin
             var changed = false;
             // ImGui draws the readout above the thumb. Use a darker emerald
             // underneath it so the number stays legible throughout the drag.
-            var obsidian = ObsidianStyle.Active;
+            var obsidian = ObsidianStyle.Active && !Appearance.Styled;
             if (obsidian)
             {
                 ImGui.PushStyleColor(ImGuiCol.SliderGrab, Obsidian.Color(0x087958));

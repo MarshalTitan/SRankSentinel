@@ -113,6 +113,7 @@ public sealed partial class Plugin : IDalamudPlugin
             [818] = new(147, "The Tempest", "The Ondo Cups"),
         };
     private readonly IDalamudPluginInterface pi;
+    private readonly IDisposable appearance;
     private readonly ICommandManager commands;
     private readonly IClientState clientState;
     private readonly ICondition condition;
@@ -373,6 +374,7 @@ public sealed partial class Plugin : IDalamudPlugin
         clientState.ZoneInit += OnNormalSZoneInit;
         framework.Update += OnFrameworkUpdate;
         pi.ActivePluginsChanged += CompanionInventoryChanged;
+        appearance = SentinelCore.UI.Appearance.Attach(pi, "SRankSentinel");
         pi.UiBuilder.Draw += DrawUi;
         pi.UiBuilder.OpenMainUi += OpenConfig;
         pi.UiBuilder.OpenConfigUi += OpenConfig;
@@ -425,6 +427,7 @@ public sealed partial class Plugin : IDalamudPlugin
         framework.Update -= OnFrameworkUpdate;
         pi.ActivePluginsChanged -= CompanionInventoryChanged;
         pi.UiBuilder.Draw -= DrawUi;
+        appearance.Dispose();
         obsidianFonts?.Dispose();
         pi.UiBuilder.OpenMainUi -= OpenConfig;
         pi.UiBuilder.OpenConfigUi -= OpenConfig;

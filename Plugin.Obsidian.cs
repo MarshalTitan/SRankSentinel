@@ -372,8 +372,8 @@ public sealed partial class Plugin
             NavigateObsidian(-1);
         float split = b.Width * .45f;
         b.Text("Combat gearset", 25, 96, 22, split - 38);
-        b.Fill(split, 75, b.Width - split - 23, 43, 0x17191b, 9);
-        b.Edge(split, 75, b.Width - split - 23, 43, 0x96999c, 9);
+        b.Fill(split, 75, b.Width - split - 23, 43, Panel, 9);
+        b.Edge(split, 75, b.Width - split - 23, 43, Rule, 9);
         var set = model.Gearset;
         if (set != null) huntArtwork!.Job(b.At(split + 13, 79, 34, 34), set.Job);
         b.Text(set?.Name ?? "Manual", split + 59, 96, 22, b.Width - split - 132);
@@ -423,7 +423,7 @@ public sealed partial class Plugin
     {
         b.Card("Hunt history", ObsidianIcon.History, reserve: 162);
         if (b.Hit("##Journal", 0, 0, b.Width - 163, 60, "Detailed history")) NavigateObsidian((int)ConfigurationPage.History);
-        b.Edge(b.Width - 139, 12, 123, 37, 0x898c90, 8);
+        b.Edge(b.Width - 139, 12, 123, 37, Rule, 8);
         b.Text($"{config.HistoryDays} days", b.Width - 135, 31, 20, 90, align: .5f);
         b.Icon(ObsidianIcon.Down, b.Width - 38, 31, 19);
         if (b.Hit("##Period", b.Width - 139, 12, 123, 37)) ImGui.OpenPopup("History period");

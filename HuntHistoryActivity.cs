@@ -30,6 +30,12 @@ internal static class HuntHistoryActivity
 
     internal const float BarHeight = 68f;
 
+    // The same two tokens drive the legend and the stacked columns.
+    internal static Vector4 UntaggedColor => ObsidianStyle.Active || Appearance.Styled
+        ? Obsidian.Color(Obsidian.Blue) : SentinelModernPalette.Accent;
+    internal static Vector4 TaggedColor => ObsidianStyle.Active || Appearance.Styled
+        ? Obsidian.Color(Obsidian.Mint) : SentinelModernPalette.Teal;
+
     internal static void Draw(IReadOnlyList<HuntHistoryActivityDay> days, float scale)
     {
         if (!ImGui.BeginTable("##SpawnActivity", days.Count, ImGuiTableFlags.SizingStretchSame)) return;
@@ -55,11 +61,11 @@ internal static class HuntHistoryActivity
                     var radius = MathF.Min(3f * scale, MathF.Min((right - x) * 0.5f, (untaggedHeight + taggedHeight) * 0.5f));
                     if (day.Untagged > 0)
                         drawList.AddRectFilled(new(x, bottom.Y - untaggedHeight), new(right, bottom.Y),
-                            ImGui.ColorConvertFloat4ToU32(SentinelModernPalette.Accent), radius,
+                            ImGui.ColorConvertFloat4ToU32(UntaggedColor), radius,
                             day.Tagged > 0 ? ImDrawFlags.RoundCornersBottom : ImDrawFlags.RoundCornersAll);
                     if (day.Tagged > 0)
                         drawList.AddRectFilled(new(x, bottom.Y - untaggedHeight - taggedHeight), new(right, bottom.Y - untaggedHeight),
-                            ImGui.ColorConvertFloat4ToU32(SentinelModernPalette.Teal), radius,
+                            ImGui.ColorConvertFloat4ToU32(TaggedColor), radius,
                             day.Untagged > 0 ? ImDrawFlags.RoundCornersTop : ImDrawFlags.RoundCornersAll);
                     if (ImGui.IsItemHovered())
                         ImGui.SetTooltip($"{day.Date:MMM d}: {day.Reported:N0} spawned / {day.Tagged:N0} tagged\n{day.Untagged:N0} untagged; tags grouped by report date.");
