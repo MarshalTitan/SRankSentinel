@@ -7,21 +7,21 @@ const assert = (condition, message) => { if (!condition) throw new Error(message
 const project = read("SRankSentinel.csproj");
 const pin = JSON.parse(read("sentinelcore-packages.json"));
 const locked = JSON.parse(read("packages.lock.json")).dependencies["net10.0-windows7.0"];
-assert(pin.version === "0.6.1.1" && pin.release === "v0.6.1.1" &&
-  pin.commit === "386c738d966c6cd88028969f64eda27bc062eaa5", "Wrong Core release pin.");
+assert(pin.version === "0.8.0.1" && pin.release === "v0.8.0.1" &&
+  pin.commit === "cf59b68f9dd55ffbfe47cf24669a1291aec36e8e", "Wrong Core release pin.");
 const expected = {
-  "MarshalTitan.SentinelCore": "e519544eb4a3e16526a55b953535fddc30c33316fbbf7f28c6e35e4e0b55644a",
-  "MarshalTitan.SentinelCore.UI": "9f0eb97954434e5cb2905ac68ca06671cc49ab16f1f2aa3bc18e8b31d24e03c6"
+  "MarshalTitan.SentinelCore": "bd9381718cfb9922ca1b4dc3236230e815b0c3fced46198b37392af4edb30a0b",
+  "MarshalTitan.SentinelCore.UI": "98a9f6f8b871a7c4821a344f2893cb5b3f5c68bf4a7ddd276460971d623a9804"
 };
 assert(pin.packages.length === 2, "Only Core and Core.UI are required.");
 for (const [id, hash] of Object.entries(expected)) {
   const packagePin = pin.packages.find(p => p.id === id);
   assert(packagePin?.sha256 === hash && packagePin.url ===
-    `https://github.com/MarshalTitan/SentinelCore/releases/download/v0.6.1.1/${id}.0.6.1.1.nupkg`,
+    `https://github.com/MarshalTitan/SentinelCore/releases/download/v0.8.0.1/${id}.0.8.0.1.nupkg`,
     `Wrong published package/hash: ${id}`);
-  assert(project.includes(`<PackageReference Include="${id}" Version="[0.6.1.1]" />`),
+  assert(project.includes(`<PackageReference Include="${id}" Version="[0.8.0.1]" />`),
     `Reference must pin exact published version: ${id}`);
-  assert(locked[id]?.resolved === "0.6.1.1" && locked[id]?.requested === "[0.6.1.1, 0.6.1.1]",
+  assert(locked[id]?.resolved === "0.8.0.1" && locked[id]?.requested === "[0.8.0.1, 0.8.0.1]",
     `Dependency lock must pin exact published version: ${id}`);
 }
 assert(!project.includes("SentinelCore.Dalamud") && !project.includes("<ProjectReference"),
@@ -59,7 +59,7 @@ assert(ui.includes("config.ModernWindowCollapsed ? headerHeight : ModernMinimumW
   ui.includes("Vector2.Max(new Vector2(480f, 520f), SentinelModernAppLayout.MinimumWindowSize(hasActionDock: true))") &&
   ui.includes("Layout = SentinelModernAppLayoutOptions.Compact") &&
   !/HeaderHeight\s*=|AllowStackedNavigation|CompactBreakpoint|IsCompact/.test(ui),
-  "Use Core 0.6.1.1's default non-stacking application layout, with a Core-audited 480x520 expanded minimum.");
+  "Use Core 0.8.0.1's default non-stacking application layout, with a Core-audited 480x520 expanded minimum.");
 for (const helper of ["DrawEnabledControl", "DrawExpansionControls", "DrawDistanceControls",
   "DrawRecoveryControls"]) {
   assert(ui.split(helper + "();").length >= 3, `Themes must share ${helper}`);
@@ -68,7 +68,9 @@ assert(!/AddRect|AddCircle|DrawRings|new Vector4/.test(ui),
   "The consumer must not draw canonical Modern primitives.");
 assert(ui.includes('"SRankSentinel.SwitchToClassic", "Use Classic Theme"') &&
   ui.includes('drawActionDock: !config.ModernWindowCollapsed && config.WindowPage == (int)ConfigurationPage.Theme') &&
-  !ui.includes('CreateModernNavItem("Classic"') && ui.includes('ImGui.Combo("##WindowTheme"'),
+  !ui.includes('CreateModernNavItem("Classic"') && ui.includes('ObsidianStyle.SelectTheme(ref selected)') &&
+  ui.includes('Appearance.Resolve(config.WindowTheme)') && ui.includes('Appearance.ChooseLocal(selected)') &&
+  ui.includes('DrawAppearanceControls();'),
   "Modern must have a separate bottom-left Core dock button; Classic must retain its theme selector.");
 assert(ui.includes('ImGui.GetIO().NavVisible && ImGui.IsItemFocused()') &&
   ui.includes('ConfigurationPage.Plugins.ToString()') && ui.includes('ConfigurationPage.History.ToString()'),
@@ -769,6 +771,15 @@ for (const [path, expectedHash] of Object.entries(baseline.sha256)) {
   let source = read(path);
   // Remove only these exact observer insertions before hashing the established gameplay sources.
   if (path === "Plugin.cs") {
+    // Permit only the appearance subscription lifetime next to the existing UI hooks.
+    for (const [observed, original] of [
+      ["    private readonly IDalamudPluginInterface pi;\n    private readonly IDisposable appearance;", "    private readonly IDalamudPluginInterface pi;"],
+      ["        appearance = SentinelCore.UI.Appearance.Attach(pi, \"SRankSentinel\");\n        pi.UiBuilder.Draw += DrawUi;", "        pi.UiBuilder.Draw += DrawUi;"],
+      ["        pi.UiBuilder.Draw -= DrawUi;\n        appearance.Dispose();", "        pi.UiBuilder.Draw -= DrawUi;"],
+    ]) {
+      assert(source.split(observed).length === 2, "Missing or duplicated shared appearance lifecycle hook.");
+      source = source.replace(observed, original);
+    }
     for (const [observed, original] of [
       ["using Dalamud.Bindings.ImGui;\nusing SentinelCore.Diagnostics;", "using Dalamud.Bindings.ImGui;"],
       ["        StartFaloopWithSavedAuthentication();\n        OpenDiagnostics();", "        StartFaloopWithSavedAuthentication();"],
@@ -945,4 +956,4 @@ for (const workflow of ["build.yml", "release.yml"]) {
     assert(content.includes(check), `${workflow} must enforce ${check}`);
   }
 }
-console.log("Sentinel Modern 2 audit passed: exact Core 0.6.1.1 packages, shared UI, passive history hooks, and baseline hunt sources after removing exact reviewed travel changes.");
+console.log("Sentinel Modern 2 audit passed: exact Core 0.8.0.1 packages, shared UI, passive history hooks, and baseline hunt sources after removing exact reviewed travel changes.");
