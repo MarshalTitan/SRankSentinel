@@ -144,6 +144,7 @@ public sealed partial class Plugin
         finally
         {
             int credits = historyJournal?.TakeConfirmedS() ?? 0;
+            sessionCredits += credits;
             for (int i = 0; i < credits; i++) signals?.Emit(SignalKind.ConfirmedS);
         }
     }

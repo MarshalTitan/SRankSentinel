@@ -291,7 +291,9 @@ public sealed partial class Plugin
             if (!enabled && state == SentinelState.AssistedCombat) fullAssist.End("Sentinel disabled");
             if (!enabled)
             {
-                vnav.StopSafe();
+                vnav.StopOwnedMovementSafe("Hunting disabled");
+                huntLease?.Release();
+                waitingForPeer = false;
                 faloop.Stop("Sentinel disabled");
             }
             config.Save();

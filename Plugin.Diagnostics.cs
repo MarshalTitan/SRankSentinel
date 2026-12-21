@@ -19,7 +19,7 @@ public sealed partial class Plugin
         try
         {
             var provider = pi.GetIpcProvider<bool>("SentinelSRank.Workflow.IsBusy");
-            provider.RegisterFunc(() => config.Enabled && (current is not null || state != SentinelState.Idle));
+            provider.RegisterFunc(() => config.Enabled && huntLease.IsHeld && (current is not null || state != SentinelState.Idle));
             workflowBusy = provider;
         }
         catch (Exception) { /* Optional coordination must never prevent a hunt. */ }
@@ -36,6 +36,7 @@ public sealed partial class Plugin
     {
         if (reportedEnabled == config.Enabled) return;
         reportedEnabled = config.Enabled;
+        workflowPaused = !config.Enabled;
         signals?.Emit(reportedEnabled ? SignalKind.Resumed : SignalKind.Paused);
     }
 
@@ -54,7 +55,7 @@ public sealed partial class Plugin
         if (previous == next || signals is null) return;
         if (exit == HuntExitRequestSource.ManualSkip) signals.Emit(SignalKind.Skipped);
         else if (exit == HuntExitRequestSource.RecoveryBudget) signals.Emit(SignalKind.TimedOut);
-        else if (exit == HuntExitRequestSource.FailCurrent) signals.Emit(SignalKind.Warning);
+        else if (exit == HuntExitRequestSource.FailCurrent) signals.Emit(SignalKind.ActionFailed);
 
         // A state is emitted only after the existing live-entity veto and transition checks.
         var kind = next switch

@@ -47,6 +47,19 @@ internal static partial class Program
             Test("canonical switch accepts controller navigation activation", () => TestNavigationToggle(ImGuiKey.GamepadFaceDown));
             Test("disabled canonical switch rejects pointer and keyboard activation", TestDisabledToggle);
             Test("shared shell/cards balance style and render at multiple UI scales", TestModernShell);
+            Test("Workflow pause, waiting, active and disabled states", () =>
+            {
+                Check(Plugin.HuntWorkflowPhase(false, false, false, false) == "Idle", "Disabled start");
+                Check(Plugin.HuntWorkflowPhase(false, true, true, false) == "Paused", "Queue retention");
+                Check(Plugin.HuntWorkflowPhase(true, false, false, false) == "Waiting", "Listening");
+                Check(Plugin.HuntWorkflowPhase(true, false, true, true) == "Waiting", "Busy peer");
+                Check(Plugin.HuntWorkflowPhase(true, false, true, false) == "Running", "Hunt work");
+                using var other = new SentinelCore.SentinelActivityLease("SentinelTrain");
+                using var own = new SentinelCore.SentinelActivityLease("SRankSentinel");
+                Check(other.TryAcquire() && !own.TryAcquire(), "Exclusive dispatch");
+                other.Release();
+                Check(own.TryAcquire(), "Resume after release");
+            });
             Test("Modern 3 displays active and idle hunts without actions", TestObsidian);
             Test("Hunt artwork matches every S id and all confirmed SS profiles", TestHuntManifest);
             Test("Obsidian page layout at 1080p, 1440p and 4K, 100–200% UI and 85–135% text", TestObsidianWindows);

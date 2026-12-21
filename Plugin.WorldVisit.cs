@@ -16,7 +16,7 @@ public sealed partial class Plugin
     // vnavmesh's Stop IPC is global, so even a manual skip, a kill notice or
     // unloading Sentinel must not stop a path that Lifestream now owns.
     private bool CanStopSentinelMovement() =>
-        worldTravel?.AwaitingArrival != true && lifestream.ReadReadiness() != LifestreamReadiness.Busy;
+        (huntLease is null || huntLease.IsHeld) && worldTravel?.AwaitingArrival != true && lifestream.ReadReadiness() != LifestreamReadiness.Busy;
 
     private bool CanRunHuntTick(DateTime now)
     {

@@ -403,6 +403,7 @@ public sealed partial class Plugin : IDalamudPlugin
         RegisterRemoteRecovery(playerState);
         StartFaloopWithSavedAuthentication();
         OpenDiagnostics();
+        OpenWorkflow();
 
         log.Information(
             "S Rank Sentinel standalone orchestrator loaded; persistent queue restoration is deferred to the first main-thread framework tick.");
@@ -414,7 +415,8 @@ public sealed partial class Plugin : IDalamudPlugin
         CloseDiagnostics();
         (assistProvider as IDisposable)?.Dispose();
         DisposeRemoteRecovery();
-        vnav.StopSafe();
+        vnav.StopOwnedMovementSafe("Plugin unloading");
+        CloseWorkflow();
         faloop.EventReceived -= OnFaloopEvent;
         faloop.SessionRejected -= OnFaloopSessionRejected;
         faloop.Dispose();
@@ -1785,7 +1787,7 @@ public sealed partial class Plugin : IDalamudPlugin
             ObserveEnabled();
             CompleteFaloopLoginIfReady();
             MaintainNormalSPresenceReadiness();
-            if (!config.Enabled || !CanRunHuntTick(now))
+            if (!ClaimHunt() || !CanRunHuntTick(now))
             {
                 if (state == SentinelState.AssistedCombat) fullAssist.End("Automation unavailable");
                 return;
@@ -1805,13 +1807,14 @@ public sealed partial class Plugin : IDalamudPlugin
                     StartAlert(pending, "next eligible queued alert");
                 return;
             }
+            if (!huntLease.IsHeld && !ClaimHunt()) return;
             Tick(now);
         }
         catch (Exception ex)
         {
             log.Error(ex, "S Rank Sentinel state machine failed; retaining the active hunt safely.");
-            signals?.Emit(SignalKind.Error);
-            vnav.StopSafe();
+            signals?.Emit(SignalKind.WorkflowFailed);
+            vnav.StopOwnedMovementSafe("Hunt workflow failure");
             ResetParkingFacingSettleTracking();
             if (current is null)
             {
