@@ -1,7 +1,7 @@
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
   <PropertyGroup>
     <Version>0.8.2.4</Version>
-    <PackageReleaseNotes>Control hunt monitoring, queue pause and stop from Sentinel Hub. Active hunts share activity ownership across plugins.</PackageReleaseNotes>
+    <PackageReleaseNotes>Control hunt monitoring, queue pause and stop from Sentinel Hub. Only one Sentinel workflow can direct movement at a time.</PackageReleaseNotes>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

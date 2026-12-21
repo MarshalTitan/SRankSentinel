@@ -12,7 +12,7 @@ const policy = readFileSync(policyPath, "utf8");
 const project = readFileSync(projectPath, "utf8");
 
 const required = [
-  [project, "<Version>0.8.2.3</Version>"],
+  [project, "<Version>0.8.2.4</Version>"],
   [plugin, "tagCycle.TryLatch"],
   [plugin, "BeginTagRequiredRecovery"],
   [plugin, "parking is suspended until the current checkpoint is confirmed"],
@@ -168,7 +168,8 @@ const lifestream = readFileSync("LifestreamIpc.cs", "utf8");
 if (/WorldTravelSelect|SelectLogicalDataCenter|StepWorldVisitMenu|CloseWorldVisitMenus/.test(
     plugin + worldTravel + worldData + nativeTravel))
   throw new Error("Native World Visit menu parsing is still reachable.");
-if (!plugin.includes("!config.Enabled || !CanRunHuntTick(now)") ||
+if (!plugin.includes("!ClaimHunt() || !CanRunHuntTick(now)") ||
+    !plugin.includes("if (!huntLease.IsHeld && !ClaimHunt()) return;") ||
     !worldTravel.includes("vnav.StopOwnedMovementSafe(") ||
     !worldTravel.includes("CompleteWorldVisit(target.Name)") ||
     !lifestream.includes('"Lifestream.ChangeWorld"') || !lifestream.includes('"Lifestream.IsBusy"'))

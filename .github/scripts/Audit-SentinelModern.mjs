@@ -7,21 +7,21 @@ const assert = (condition, message) => { if (!condition) throw new Error(message
 const project = read("SRankSentinel.csproj");
 const pin = JSON.parse(read("sentinelcore-packages.json"));
 const locked = JSON.parse(read("packages.lock.json")).dependencies["net10.0-windows7.0"];
-assert(pin.version === "0.8.0.1" && pin.release === "v0.8.0.1" &&
-  pin.commit === "cf59b68f9dd55ffbfe47cf24669a1291aec36e8e", "Wrong Core release pin.");
+assert(pin.version === "0.8.1.1" && pin.release === "v0.8.1.1" &&
+  pin.commit === "f22914a20936d1e55e301921359a734bf40341fa", "Wrong Core release pin.");
 const expected = {
-  "MarshalTitan.SentinelCore": "bd9381718cfb9922ca1b4dc3236230e815b0c3fced46198b37392af4edb30a0b",
-  "MarshalTitan.SentinelCore.UI": "98a9f6f8b871a7c4821a344f2893cb5b3f5c68bf4a7ddd276460971d623a9804"
+  "MarshalTitan.SentinelCore": "147a6d52b2d16c6623c6b22eb6ffd12d73ebca1bad8d72030574bd7849d90728",
+  "MarshalTitan.SentinelCore.UI": "a84004dbc12ef71773274fa9d9ae271275358f25901bfd666e7cc81d868c6d03"
 };
 assert(pin.packages.length === 2, "Only Core and Core.UI are required.");
 for (const [id, hash] of Object.entries(expected)) {
   const packagePin = pin.packages.find(p => p.id === id);
   assert(packagePin?.sha256 === hash && packagePin.url ===
-    `https://github.com/MarshalTitan/SentinelCore/releases/download/v0.8.0.1/${id}.0.8.0.1.nupkg`,
+    `https://github.com/MarshalTitan/SentinelCore/releases/download/v0.8.1.1/${id}.0.8.1.1.nupkg`,
     `Wrong published package/hash: ${id}`);
-  assert(project.includes(`<PackageReference Include="${id}" Version="[0.8.0.1]" />`),
+  assert(project.includes(`<PackageReference Include="${id}" Version="[0.8.1.1]" />`),
     `Reference must pin exact published version: ${id}`);
-  assert(locked[id]?.resolved === "0.8.0.1" && locked[id]?.requested === "[0.8.0.1, 0.8.0.1]",
+  assert(locked[id]?.resolved === "0.8.1.1" && locked[id]?.requested === "[0.8.1.1, 0.8.1.1]",
     `Dependency lock must pin exact published version: ${id}`);
 }
 assert(!project.includes("SentinelCore.Dalamud") && !project.includes("<ProjectReference"),
@@ -59,7 +59,7 @@ assert(ui.includes("config.ModernWindowCollapsed ? headerHeight : ModernMinimumW
   ui.includes("Vector2.Max(new Vector2(480f, 520f), SentinelModernAppLayout.MinimumWindowSize(hasActionDock: true))") &&
   ui.includes("Layout = SentinelModernAppLayoutOptions.Compact") &&
   !/HeaderHeight\s*=|AllowStackedNavigation|CompactBreakpoint|IsCompact/.test(ui),
-  "Use Core 0.8.0.1's default non-stacking application layout, with a Core-audited 480x520 expanded minimum.");
+  "Use Core 0.8.1.1's default non-stacking application layout, with a Core-audited 480x520 expanded minimum.");
 for (const helper of ["DrawEnabledControl", "DrawExpansionControls", "DrawDistanceControls",
   "DrawRecoveryControls"]) {
   assert(ui.split(helper + "();").length >= 3, `Themes must share ${helper}`);
@@ -769,6 +769,34 @@ const reviewedOrdinaryPresencePatches = {
 const baseline = JSON.parse(read("docs/sentinel-modern-hunt-baseline.json"));
 for (const [path, expectedHash] of Object.entries(baseline.sha256)) {
   let source = read(path);
+  // Reverse only these reviewed activity controls before checking the original hunt baseline.
+  if (path === "Plugin.cs") {
+    for (const [hook, original] of [
+      [
+        "        OpenDiagnostics();\n        OpenWorkflow();",
+        "        OpenDiagnostics();"
+      ],
+      [
+        "        vnav.StopOwnedMovementSafe(\"Plugin unloading\");\n        CloseWorkflow();",
+        "        vnav.StopSafe();"
+      ],
+      [
+        "if (!ClaimHunt() || !CanRunHuntTick(now))",
+        "if (!config.Enabled || !CanRunHuntTick(now))"
+      ],
+      [
+        "            if (!huntLease.IsHeld && !ClaimHunt()) return;\n            Tick(now);",
+        "            Tick(now);"
+      ],
+      [
+        "signals?.Emit(SignalKind.WorkflowFailed);\n            vnav.StopOwnedMovementSafe(\"Hunt workflow failure\");",
+        "signals?.Emit(SignalKind.Error);\n            vnav.StopSafe();"
+      ]
+    ]) {
+      assert(source.split(hook).length === 2, "Missing or duplicated workflow ownership guard: " + hook);
+      source = source.replace(hook, original);
+    }
+  }
   // Remove only these exact observer insertions before hashing the established gameplay sources.
   if (path === "Plugin.cs") {
     // Permit only the appearance subscription lifetime next to the existing UI hooks.
@@ -956,4 +984,4 @@ for (const workflow of ["build.yml", "release.yml"]) {
     assert(content.includes(check), `${workflow} must enforce ${check}`);
   }
 }
-console.log("Sentinel Modern 2 audit passed: exact Core 0.8.0.1 packages, shared UI, passive history hooks, and baseline hunt sources after removing exact reviewed travel changes.");
+console.log("Sentinel Modern 2 audit passed: exact Core 0.8.1.1 packages, shared UI, passive history hooks, and baseline hunt sources after removing exact reviewed travel changes.");
