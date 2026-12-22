@@ -209,6 +209,7 @@ public sealed partial class Plugin
                 }
                 ImGui.Spacing();
                 DrawSpawnActivity(reports, today);
+                DrawPerformance(reports);
                 ImGui.Spacing();
                 ImGui.TextWrapped("Only enabled hunt expansions are shown and new reports recorded. Totals cover up to 500 saved reports; no earlier hunts are backfilled.");
                 ImGui.Spacing();

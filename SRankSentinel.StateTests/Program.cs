@@ -2,6 +2,24 @@ using SRankSentinel;
 
 (string Name, Action Run)[] tests =
 [
+    ("Hunt rates exclude unresolved trips and load gaps", () =>
+    {
+        var t = new HuntLeg();
+        t.Sample(100,false,false,true,true,false,null);
+        t.Teleport(505);
+        t.Sample(350,true,null,false,false,false,null);
+        t.Sample(6350,false,true,false,false,false,100);
+        t.Sample(6600,false,false,false,true,false,100);
+        if (t.GilDown!=405 || t.LoadMs!=250 || t.Deaths!=1 || t.Revivals!=1 ||
+            !HuntLeg.Rate([t,new(){Credited=true},new(){Missed=true}]).StartsWith("1/2"))
+            throw new Exception("Observed timing, expense, or rate was incorrect.");
+    }),
+    ("Only successful trips in one territory inform estimates", () =>
+    {
+        HuntLeg[] l=[new(){Credited=true,Territory=50,TravelMs=10001},new(){Territory=50,Missed=true,TravelMs=180000},
+            new(){Credited=true,Territory=50,TravelMs=9000},new(){Credited=true,Territory=51,TravelMs=8000}];
+        if(HuntLeg.Estimate(l,50)!=11 || HuntLeg.Estimate(l,51)!=null)throw new Exception();
+    }),
     .. CombatAssistTests.Cases(),
     .. HuntJobTests.Cases(),
     ("ordinary S exact entity passes arrival immediately", NormalSPresenceTests.ExactEntityWins),

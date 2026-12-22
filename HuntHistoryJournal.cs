@@ -3,6 +3,7 @@ namespace SRankSentinel;
 [Serializable]
 public sealed record HuntHistoryEntry
 {
+    public HuntLeg? Trip { get; set; }
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
     public string AlertKey { get; set; } = string.Empty;
     public string CreatureName { get; set; } = string.Empty;
@@ -111,6 +112,18 @@ internal sealed class HuntHistoryJournal(Configuration config, Func<string, bool
         return true;
     }
 
+    internal bool Attach(HuntAlertSnapshot alert, HuntLeg leg)
+    {
+        lock (sync)
+        {
+            var entry = Find(alert);
+            if (entry == null) return false;
+            entry.Trip = leg;
+            leg.Tagged |= entry.TaggedAtUtc.HasValue;
+            if (entry.CreditedAtUtc.HasValue) { leg.Credited = true; leg.Missed = false; }
+            return true;
+        }
+    }
     internal bool Tag(HuntAlertSnapshot alert, DateTime now, bool firstTagOfPull = true)
     {
         lock (sync)
@@ -122,6 +135,7 @@ internal sealed class HuntHistoryJournal(Configuration config, Func<string, bool
             if (firstTagOfPull)
                 pendingRewards.Remove(entry.Id);
             entry.TaggedAtUtc = now;
+            if (entry.Trip is {} leg) leg.Tagged=true;
             return true;
         }
     }
@@ -197,6 +211,7 @@ internal sealed class HuntHistoryJournal(Configuration config, Func<string, bool
             (killed - receipt.At).Duration() > RewardWindow || now - receipt.At > RewardWindow)
             return false;
         entry.CreditedAtUtc = receipt.At;
+        if (entry.Trip is {} leg) {leg.Credited=true;leg.Missed=false;leg.EndUtc??=now;}
         entry.Reward = receipt.Reward;
         config.CreditedHistory ??= [];
         config.CreditedHistory.Add(entry with { });

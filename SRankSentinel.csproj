@@ -1,7 +1,7 @@
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
   <PropertyGroup>
-    <Version>0.8.2.4</Version>
-    <PackageReleaseNotes>Control hunt monitoring, queue pause and stop from Sentinel Hub. Only one Sentinel workflow can direct movement at a time.</PackageReleaseNotes>
+    <Version>0.8.3.0</Version>
+    <PackageReleaseNotes>Expand Hunting performance in History to compare route timings, estimated travel, arrival HP, outcomes and wallet changes. Locate recent events in Rewind. Share fresh hunt opportunities locally with Hub.</PackageReleaseNotes>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -21,8 +21,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="MarshalTitan.SentinelCore" Version="[0.8.1.1]" />
-    <PackageReference Include="MarshalTitan.SentinelCore.UI" Version="[0.8.1.1]" />
+    <PackageReference Include="MarshalTitan.SentinelCore" Version="[0.9.0]" />
+    <PackageReference Include="MarshalTitan.SentinelCore.UI" Version="[0.9.0]" />
     <InternalsVisibleTo Include="SRankSentinel.UiTests" />
   </ItemGroup>
 

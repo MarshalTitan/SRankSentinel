@@ -15,6 +15,7 @@ public sealed partial class Plugin
     private void ObserveHistorySpawn(string? huntType, string? world, string? creature, uint territory,
         int instance, string source, DateTime? occurredAtUtc)
     {
+        reportsReceived++;
         ObserveHistory(() =>
         {
             if (!config.Enabled || !config.IsExpansionEnabled(HuntCatalog.GetExpansion(territory)) ||
@@ -29,6 +30,7 @@ public sealed partial class Plugin
                 !IsWithinFreshnessWindow(reported, DateTime.UtcNow))
                 return false;
             var multiple = ReadHistoryTopology(resolvedWorld, territory);
+            reportsValid++;
             signals?.Emit(SignalKind.ReportReceived);
             return History.Spawn(CanonicalizeObservedInstance(new(ss ? "ssrank" : "srank", resolvedWorld, definition.Name,
                 territory, definition.DataId, definition.PreferredAetheryteId, Math.Max(1, instance),
@@ -70,8 +72,11 @@ public sealed partial class Plugin
         ObserveHistory(() => alert is not null && History.Tag(alert, now, firstTagOfPull));
     }
 
-    private void ObserveHistoryKill(HuntAlertSnapshot alert, bool taggedFinalPull, DateTime now) =>
+    private void ObserveHistoryKill(HuntAlertSnapshot alert, bool taggedFinalPull, DateTime now)
+    {
+        try { if (alert.Key==monitored?.Key) FinishTrip(true,taggedFinalPull); } catch { }
         ObserveHistory(() => History.Kill(alert, taggedFinalPull, now));
+    }
 
     private void OnHistoryContribution(ILogMessage message)
     {

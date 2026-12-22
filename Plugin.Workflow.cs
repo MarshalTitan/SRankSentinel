@@ -19,6 +19,9 @@ public sealed partial class Plugin
 
     private void OpenWorkflow()
     {
+        performancePort = new(pi,"SRankSentinel",HuntOffers,
+            snapshot:()=>System.Text.Json.JsonSerializer.Serialize(new { config.HistoryDays }),restore:ApplyHistory);
+        framework.Update += ObserveAnalytics;
         workflowPort = new(pi, "SRankSentinel", ReadHuntWorkflow, ControlHuntWorkflow);
         try
         {
@@ -35,6 +38,9 @@ public sealed partial class Plugin
 
     private void CloseWorkflow()
     {
+        framework.Update -= ObserveAnalytics;
+        CloseTrip();
+        performancePort?.Dispose();
         workflowPort?.Dispose();
         try { huntSummary?.UnregisterFunc(); } catch { }
         huntLease.Dispose();

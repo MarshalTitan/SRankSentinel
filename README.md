@@ -180,3 +180,9 @@ No separately installed SentinelCore plugin is required. See
 ## Retired experiment
 
 The separate SentinelHunts experiment is retired. Its child/central feed entries, publishing workflows and old installable releases have been removed. Source under `SentinelHunts/` is historical engineering material only. Normal SRankSentinel releases remain supported and unchanged.
+
+### Hunting performance
+
+Expand Hunting performance in History for the journey breakdown. Incoming and valid report counts cover this plugin session. Journey timing, route comparisons and per-mark evidence begin with the update and use the same bounded history as the report list. Arrival requires a nearby matched live entity. A tag alone never establishes credit. Unresolved trips are excluded from rates, and failures and timing symptoms may have multiple causes. Spending is an observed wallet decrease over a teleport load. Hunt currency gains can include unrelated activity and cannot establish credit. Route estimates use up to 15 recent credited arrivals in the same territory and never alter the route or flight controller.
+
+Rewind opens the nearest retained event if installed. Hub receives a local, identity-free offer for active fresh reports and may back up the history chart period only.
