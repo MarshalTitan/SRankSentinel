@@ -1,7 +1,7 @@
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
   <PropertyGroup>
     <Version>0.8.3.0</Version>
-    <PackageReleaseNotes>Expand Hunting performance in History to compare route timings, estimated travel, arrival HP, outcomes and wallet changes. Locate recent events in Rewind. Share fresh hunt opportunities locally with Hub.</PackageReleaseNotes>
+    <PackageReleaseNotes>Expand Hunting performance in History to compare route timings, estimated travel, arrival HP, outcomes and wallet changes. Locate retained events in Rewind. Share fresh hunt opportunities locally with Hub.</PackageReleaseNotes>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
