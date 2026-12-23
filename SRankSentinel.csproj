@@ -1,7 +1,7 @@
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
   <PropertyGroup>
     <Version>0.8.3.1</Version>
-    <PackageReleaseNotes>Expand Hunting performance in History to compare route timings, estimated travel, arrival HP, outcomes and wallet changes. Locate retained events in Rewind. Share fresh hunt opportunities locally with Hub.</PackageReleaseNotes>
+    <PackageReleaseNotes>Choose Prism / Liquid Crystal on the Theme page or follow the shared appearance from Sentinel Hub. Hunt behavior is unchanged.</PackageReleaseNotes>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
