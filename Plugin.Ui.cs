@@ -228,6 +228,7 @@ public sealed partial class Plugin
         {
             case ConfigurationPage.Theme:
                 SentinelModernActionDock.Status("Sentinel Modern 2 is active.");
+                DrawAppearanceControls();
                 if (ImGui.Button("Use Modern 3 / Obsidian"))
                     ChooseWindowTheme(Obsidian.Theme);
                 ImGui.TextWrapped("Use the button below to switch to Classic Theme.");
@@ -468,7 +469,7 @@ public sealed partial class Plugin
         var selected = Appearance.Resolve(config.WindowTheme);
         if (ObsidianStyle.SelectTheme(ref selected))
             SetWindowTheme(selected);
-        ImGui.TextWrapped("Choose additional themes and customize your appearance in Sentinel Hub.");
+        ImGui.TextWrapped("Select Prism / Liquid Crystal here for this window. Use /shub liquid to preview it across Sentinel plugins.");
     }
 
     private void ChooseWindowTheme(int selected)

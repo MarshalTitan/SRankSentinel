@@ -123,6 +123,16 @@ internal static partial class Program
                     Check(ImGui.GetDrawData().TotalVtxCount > 0 && !ObsidianStyle.Active, "Empty dashboard or leaked style");
                     ImGui.NewFrame(); capture(); ImGui.Render();
                     Check(ImGui.GetDrawData().TotalVtxCount > 0, "Missing themed hunt cards");
+                    if (theme == ThemeSpec.LiquidCrystal)
+                    {
+                        int page = config.WindowPage;
+                        config.WindowPage = (int)ConfigurationPage.Theme;
+                        ImGui.NewFrame(); DrawConsumer(p); ImGui.Render();
+                        Check(ImGui.GetDrawData().TotalVtxCount > 0 && !ObsidianStyle.Active &&
+                            Appearance.Current == theme && config.WindowTheme == (int)SentinelThemeKind.Classic,
+                            "Liquid Crystal picker changed the active palette, layout or style scope");
+                        config.WindowPage = page;
+                    }
                 }
             }
             Check(!Appearance.Managed && config.WindowTheme == (int)SentinelThemeKind.Classic, "A preview overwrote the saved local theme");
