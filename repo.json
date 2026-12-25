@@ -3,7 +3,7 @@
     "Author": "MTitan",
     "Name": "S Rank Sentinel",
     "Punchline": "Standalone S-rank travel, parking, tagging, and recovery.",
-    "Description": "Consumes HuntAlerts and Sonar S-rank reports, travels safely through normal World Visit and vnavmesh, retries missing entities and routes without false-clearing, requires positive kill evidence, queues later hunts, and performs one gated ranged tag.",
+    "Description": "Consumes HuntAlerts and Sonar S-rank reports, uses their coordinates for safe MappingTheRealm 2.0+ travel (Puni.sh), retries missing entities and routes without false-clearing, requires positive kill evidence, parks dynamically, tags at configured HP checkpoints with protected retreats by default, optionally stays to fight solo with Wrath Combo and BossMod after the initial confirmed tag, watches SS chains safely, and resets to Ul'dah on the visited World.",
     "InternalName": "SRankSentinel",
     "AssemblyVersion": "0.8.4.0",
     "TestingAssemblyVersion": "0.8.4.0",
