@@ -87,14 +87,14 @@ after reversing only reviewed source changes, including the Obsidian constructor
 
 ## Companion plugins and history
 
-Plugins (persisted page ID 5) lists vnavmesh, Lifestream, HuntAlerts and Sonar with their live
-installation status and settings or installer actions. vnavmesh supplies movement, Lifestream
+Plugins (persisted page ID 5) lists MappingTheRealm, Lifestream, HuntAlerts and Sonar with their live
+installation status and settings or installer actions. MappingTheRealm supplies movement, Lifestream
 supplies automated World travel and HuntAlerts and Sonar supply announcements.
 The ecosystem Plug icon matches Sentinel HUD. Canonical Core glass cards use Core's
 enabled green and error red tints for the whole card, Font Awesome check/cross icons,
 requirement pills, setup guidance, and small actions. Native content-table columns
 keep wrapped descriptions separate from controls. Normal readiness requires
-vnavmesh, Lifestream and at least one alert source. Combat integrations are optional.
+MappingTheRealm, Lifestream and at least one alert source. Combat integrations are optional.
 
 An explicit Enable action uses an isolated API-15 compatibility bridge because Dalamud's
 public exposed-plugin interface has no enable method. It follows the native installer's

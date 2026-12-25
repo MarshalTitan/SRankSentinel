@@ -44,7 +44,7 @@ public sealed partial class Plugin
             BeginMeshWait("Zoning and player readiness confirmed");
             return;
         }
-        vnav.StopSafe("ordinary S arrival presence observation");
+        huntNavigation.StopSafe("ordinary S arrival presence observation");
         SetState(SentinelState.CheckNormalSPresence,
             $"Entered territory {current!.TerritoryId} for {current.CreatureName}; checking for zone-wide S-rank presence");
         TickNormalSPresence(now);

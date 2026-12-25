@@ -59,10 +59,14 @@ internal static partial class Program
 
     private static void TestCompanionPlugins() => InContext(() =>
     {
-        Check(CompanionPlugins.All.Select(x => x.Name).SequenceEqual(new[] { "vnavmesh", "Lifestream", "HuntAlerts", "Sonar", "BossMod", "Wrath Combo", "Rotation Solver Reborn" }),
+        Check(CompanionPlugins.All.Select(x => x.Name).SequenceEqual(new[] { "MappingTheRealm", "Lifestream", "HuntAlerts", "Sonar", "BossMod", "Wrath Combo", "Rotation Solver Reborn" }),
             "A requested companion is missing.");
-        Check(CompanionPlugins.All.Where(x => x.Required).Select(x => x.Name).SequenceEqual(new[] { "vnavmesh", "Lifestream" }),
+        Check(CompanionPlugins.All.Where(x => x.Required).Select(x => x.Name).SequenceEqual(new[] { "MappingTheRealm", "Lifestream" }),
             "Movement and World travel must be required, while alert providers remain alternatives.");
+        Check(CompanionPlugins.All[0].InternalNames.SequenceEqual(new[] { "MappingTheRealm" }) &&
+            CompanionPlugins.All[0].Setup.Contains("2.0+") &&
+            SentinelCore.Navigation.MtrNavigation.Repository == "https://love.puni.sh/ment.json",
+            "Movement must target the current Puni.sh provider only.");
         Check(CompanionPlugins.All.Where(c => c.AlertProvider).Select(c => c.Name).SequenceEqual(new[] { "HuntAlerts", "Sonar" }),
             "Optional combat plugins must not satisfy alert readiness.");
         Check(!CompanionPlugins.IsSupported("SRankSentinel") && !CompanionPlugins.IsSupported("arbitrary-plugin"),

@@ -288,11 +288,13 @@ public sealed partial class Plugin
 
     private void SetHuntingEnabled(bool enabled)
     {
+            if (enabled && !config.Enabled) huntNavigation?.Provider?.Reset();
             config.Enabled = enabled;
             if (!enabled && state == SentinelState.AssistedCombat) fullAssist.End("Sentinel disabled");
             if (!enabled)
             {
-                vnav.StopOwnedMovementSafe("Hunting disabled");
+                huntNavigation.StopOwnedMovementSafe("Hunting disabled");
+                huntNavigation?.Provider?.Release();
                 huntLease?.Release();
                 waitingForPeer = false;
                 faloop.Stop("Sentinel disabled");

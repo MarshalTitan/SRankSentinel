@@ -1,7 +1,7 @@
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
   <PropertyGroup>
-    <Version>0.8.3.1</Version>
-    <PackageReleaseNotes>Choose Prism / Liquid Crystal on the Theme page or follow the shared appearance from Sentinel Hub. Hunt behavior is unchanged.</PackageReleaseNotes>
+    <Version>0.8.4.0</Version>
+    <PackageReleaseNotes>Enable MappingTheRealm 2.0+ from Puni.sh for native hunt navigation. The Plugins page shows readiness and copies the repository. Lifestream still handles World Visit. Review landings and protected approaches during supervised runs.</PackageReleaseNotes>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -21,8 +21,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="MarshalTitan.SentinelCore" Version="[0.9.2]" />
-    <PackageReference Include="MarshalTitan.SentinelCore.UI" Version="[0.9.2]" />
+    <PackageReference Include="MarshalTitan.SentinelCore" Version="[0.10.0]" />
+    <PackageReference Include="MarshalTitan.SentinelCore.UI" Version="[0.10.0]" />
     <InternalsVisibleTo Include="SRankSentinel.UiTests" />
   </ItemGroup>
 

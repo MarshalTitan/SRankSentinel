@@ -98,7 +98,7 @@ internal static partial class Program
         Check(gate.Decide(now.AddSeconds(5), true, true, alert.World, alert.TerritoryId, 1, 1, false, false) ==
             OrdinarySPresenceDecision.AbandonUnresolved, "Missing arrival did not choose unresolved recovery.");
         var plugin = PresenceConsumer(config, alert, gate);
-        SetField(plugin, "vnav", RuntimeHelpers.GetUninitializedObject(typeof(VNavmeshIpc)));
+        SetField(plugin, "huntNavigation", RuntimeHelpers.GetUninitializedObject(typeof(HuntNavigation)));
         var next = alert with { World = "Zalera" };
         var queue = new Queue<HuntAlertSnapshot>([next]);
         SetField(plugin, "pendingAlerts", queue);

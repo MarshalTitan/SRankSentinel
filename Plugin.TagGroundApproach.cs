@@ -21,7 +21,7 @@ public sealed partial class Plugin
             CanActAfterRevival() && tagCycle.CanDispatch(IsExactCheckpointMark(target),
                 !target.IsDead && target.CurrentHp > 0, CombatController.IsMarkInCombat(target),
                 CombatController.HpPercent(target), ActiveDistanceProfile.EngageHpPercent));
-        var step = tagGroundRoute.Tick(now, frame, new TagGroundNavigation(vnav, log));
+        var step = tagGroundRoute.Tick(now, frame, new TagGroundNavigation(huntNavigation, log));
         status = step switch
         {
             TagGroundRouteStep.Searching => $"Tag required: validating alternate ground routes around {target.Name.TextValue}",
@@ -32,16 +32,16 @@ public sealed partial class Plugin
         };
     }
 
-    private sealed class TagGroundNavigation(VNavmeshIpc vnav, IPluginLog log) : ITagGroundNavigation
+    private sealed class TagGroundNavigation(HuntNavigation huntNavigation, IPluginLog log) : ITagGroundNavigation
     {
-        public bool RouteRunning => vnav.IsPathRunningSafe() || vnav.IsPathfindInProgressSafe();
-        public bool QueryRunning => vnav.IsNavPathfindInProgressSafe();
-        public bool Ready => vnav.IsReadySafe();
-        public bool Direct(Vector3 mark, float range) => vnav.MoveCloseToSafe(mark, false, range);
-        public Vector3? Floor(Vector3 sample) => vnav.PointOnFloorSafe(sample, 2f);
-        public Task<List<Vector3>>? FindPath(Vector3 from, Vector3 to) => vnav.PathfindSafe(from, to, false);
-        public bool Follow(List<Vector3> path) => vnav.MovePathSafe(path, false);
-        public void Stop() => vnav.StopSafe("tag ground route recovery");
+        public bool RouteRunning => huntNavigation.IsPathRunningSafe() || huntNavigation.IsPathfindInProgressSafe();
+        public bool QueryRunning => huntNavigation.IsNavPathfindInProgressSafe();
+        public bool Ready => huntNavigation.IsReadySafe();
+        public bool Direct(Vector3 mark, float range) => huntNavigation.MoveCloseToSafe(mark, false, range);
+        public Vector3? Floor(Vector3 sample) => huntNavigation.PointOnFloorSafe(sample, 2f);
+        public Task<List<Vector3>>? FindPath(Vector3 from, Vector3 to) => huntNavigation.PathfindSafe(from, to, false);
+        public bool Follow(List<Vector3> path) => huntNavigation.MovePathSafe(path, false);
+        public void Stop() => huntNavigation.StopSafe("tag ground route recovery");
         public void Report(string message) => log.Information("Tag ground routing: {Detail}", message);
     }
 }

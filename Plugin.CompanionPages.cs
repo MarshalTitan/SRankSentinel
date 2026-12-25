@@ -3,6 +3,7 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Plugin;
 using SentinelCore.UI;
+using SentinelCore.Navigation;
 using Lumina.Excel.Sheets;
 
 namespace SRankSentinel;
@@ -26,7 +27,7 @@ public sealed partial class Plugin
         }
         var installed = ObsidianPlugins();
         var movementReady = CompanionPlugins.Usable(CompanionPlugins.Find(installed, CompanionPlugins.All[0]))
-            && vnav?.IsReadySafe() == true;
+            && huntNavigation?.IsReadySafe() == true;
         var worldTravelReady = CompanionPlugins.Usable(CompanionPlugins.Find(installed, CompanionPlugins.All[1]))
             && lifestream?.HasRequiredIpc == true;
         var alertsReady = CompanionPlugins.HasAnnouncements(config, installed);
@@ -54,10 +55,17 @@ public sealed partial class Plugin
         ImGui.Spacing();
         if (UiSection("Plugins.Normal", "NORMAL TAGGING"))
         {
-            ImGui.TextWrapped("Normal tagging requires vnavmesh, Lifestream and either HuntAlerts or Sonar. A loaded plugin can still be waiting for navigation, World travel or announcements.");
+            ImGui.TextWrapped("Normal tagging requires MappingTheRealm, Lifestream and either HuntAlerts or Sonar. A loaded plugin can still be waiting for navigation, World travel or announcements.");
             foreach (var companion in CompanionPlugins.All.Where(c => c.CombatRole is null))
             {
                 DrawCompanionCard(companion, CompanionPlugins.Find(installed, companion), alertsReady);
+                if (companion.Name == "MappingTheRealm")
+                {
+                    if (CompanionButton("MtrRepo", "Copy Puni.sh repository", 185f))
+                        ImGui.SetClipboardText(MtrNavigation.Repository);
+                    if (CompanionButton("MtrSource", "Copy MTR source", 160f))
+                        ImGui.SetClipboardText(MtrNavigation.Source);
+                }
                 ImGui.Spacing();
             }
         }
@@ -127,6 +135,12 @@ public sealed partial class Plugin
         var readiness = companion.CombatRole is not null && loaded
             ? combatCardDetails?.GetValueOrDefault(companion.Name) ?? "Checking readiness"
             : "Readiness depends on the selected mode and available IPC";
+        if (companion.Name == "MappingTheRealm" && huntNavigation?.Provider is { } provider)
+        {
+            readiness = provider.Status;
+            usable &= provider.Compatible;
+            if (loaded && !provider.Compatible) status = provider.Status;
+        }
         var requirement = companion.AlertProvider
             ? alertsReady ? "Announcement requirement met" : "One announcement provider required"
             : companion.Required ? companion.Role : needed ? "Required for Full Combat Assist" : "Optional for this setup";

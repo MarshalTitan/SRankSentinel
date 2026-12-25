@@ -123,7 +123,7 @@ public sealed partial class Plugin : IDalamudPlugin
     private readonly IFramework framework;
     private readonly IPluginLog log;
     private readonly LifestreamIpc lifestream;
-    private readonly VNavmeshIpc vnav;
+    private readonly HuntNavigation huntNavigation;
     private readonly NativeTravel travel;
     private readonly CombatController combat;
     private readonly FaloopClient faloop;
@@ -357,7 +357,8 @@ public sealed partial class Plugin : IDalamudPlugin
         config = pi.GetPluginConfig() as Configuration ?? new Configuration { WindowTheme = SentinelCore.UI.Obsidian.Theme };
         config.Initialize(pi);
         lifestream = new LifestreamIpc(pi, pluginLog);
-        vnav = new VNavmeshIpc(pi, pluginLog, CanStopSentinelMovement);
+        huntNavigation = new HuntNavigation(pi, pluginLog, CanStopSentinelMovement,
+            () => clientState.TerritoryType, () => objects.LocalPlayer?.Position);
         travel = new NativeTravel(gameGui, objectTable, targetManager, condition, dataManager);
         combat = new CombatController(gameGui, condition, objectTable, targetManager);
         faloop = new FaloopClient(pluginLog);
@@ -415,7 +416,7 @@ public sealed partial class Plugin : IDalamudPlugin
         CloseDiagnostics();
         (assistProvider as IDisposable)?.Dispose();
         DisposeRemoteRecovery();
-        vnav.StopOwnedMovementSafe("Plugin unloading");
+        huntNavigation.StopOwnedMovementSafe("Plugin unloading");
         CloseWorkflow();
         faloop.EventReceived -= OnFaloopEvent;
         faloop.SessionRejected -= OnFaloopSessionRejected;
@@ -1531,7 +1532,7 @@ public sealed partial class Plugin : IDalamudPlugin
     {
         NewAssistHunt();
         normalSPresence.Reset();
-        vnav.StopSafe();
+        huntNavigation.StopSafe();
         current = alert;
         mark = null;
         killConfirmed = false;
@@ -1578,7 +1579,7 @@ public sealed partial class Plugin : IDalamudPlugin
             return;
         }
 
-        if (!vnav.IsReadySafe())
+        if (!huntNavigation.IsReadySafe())
         {
             BeginMeshWait($"{source}: prioritizing {alert.CreatureName} directly without an Ul'dah reset");
             return;
@@ -1776,6 +1777,7 @@ public sealed partial class Plugin : IDalamudPlugin
     private void OnFrameworkUpdate(IFramework _)
     {
         var now = DateTime.UtcNow;
+        TickHuntNavigation();
         CheckAssistFrame(now);
         if ((now - lastTickUtc).TotalMilliseconds < 250)
             return;
@@ -1814,7 +1816,7 @@ public sealed partial class Plugin : IDalamudPlugin
         {
             log.Error(ex, "S Rank Sentinel state machine failed; retaining the active hunt safely.");
             signals?.Emit(SignalKind.WorkflowFailed);
-            vnav.StopOwnedMovementSafe("Hunt workflow failure");
+            huntNavigation.StopOwnedMovementSafe("Hunt workflow failure");
             ResetParkingFacingSettleTracking();
             if (current is null)
             {
@@ -2231,7 +2233,7 @@ public sealed partial class Plugin : IDalamudPlugin
         if (now >= nextActionUtc)
         {
             returnTeleportAttempts++;
-            vnav.StopSafe("attempting direct Ul'dah teleport recovery");
+            huntNavigation.StopSafe("attempting direct Ul'dah teleport recovery");
             if (travel.Teleport(NativeTravel.UldahAetheryteId))
             {
                 ResetReturnLandingRecovery();
@@ -2268,7 +2270,7 @@ public sealed partial class Plugin : IDalamudPlugin
     {
         if (!condition[ConditionFlag.InFlight])
         {
-            vnav.StopSafe("dismounting before Ul'dah recovery");
+            huntNavigation.StopSafe("dismounting before Ul'dah recovery");
             if (now >= nextActionUtc)
             {
                 UseGeneralAction(23);
@@ -2280,7 +2282,7 @@ public sealed partial class Plugin : IDalamudPlugin
 
         if (returnLandingStartedUtc == DateTime.MinValue)
         {
-            vnav.StopSafe("starting bounded post-kill landing recovery");
+            huntNavigation.StopSafe("starting bounded post-kill landing recovery");
             returnLandingStartedUtc = now;
             returnLandingLastProgressPosition = PlayerPosition();
             returnLandingLastProgressUtc = now;
@@ -2309,7 +2311,7 @@ public sealed partial class Plugin : IDalamudPlugin
             while (returnLandingCandidates.Count > 0)
             {
                 var candidate = returnLandingCandidates.Dequeue();
-                if (!vnav.MoveToSafe(candidate, true))
+                if (!huntNavigation.MoveToSafe(candidate, true))
                     continue;
 
                 returnLandingPoint = candidate;
@@ -2344,7 +2346,7 @@ public sealed partial class Plugin : IDalamudPlugin
 
         if (Vector3.Distance(player, returnLandingPoint.Value) <= 5f)
         {
-            vnav.StopSafe("alternate post-kill landing point reached");
+            huntNavigation.StopSafe("alternate post-kill landing point reached");
             returnLandingPoint = null;
             returnLandingStartedUtc = now;
             nextActionUtc = now;
@@ -2353,11 +2355,11 @@ public sealed partial class Plugin : IDalamudPlugin
         }
 
         var routeStopped = (now - returnLandingRouteStartedUtc).TotalSeconds >= 4 &&
-                           !vnav.IsPathRunningSafe() && !vnav.IsPathfindInProgressSafe();
+                           !huntNavigation.IsPathRunningSafe() && !huntNavigation.IsPathfindInProgressSafe();
         var routeStalled = (now - returnLandingLastProgressUtc).TotalSeconds >= ReturnLandingRouteStallSeconds;
         if (routeStopped || routeStalled)
         {
-            vnav.StopSafe(routeStalled
+            huntNavigation.StopSafe(routeStalled
                 ? "post-kill alternate landing route stalled"
                 : "post-kill alternate landing route stopped");
             log.Warning("Post-kill landing attempt {Attempt} {Reason}; trying another projected floor point",
@@ -2385,7 +2387,7 @@ public sealed partial class Plugin : IDalamudPlugin
             {
                 var query = player + direction * radius;
                 query.Y = 1024f;
-                var projected = vnav.PointOnFloorSafe(query, 10f);
+                var projected = huntNavigation.PointOnFloorSafe(query, 10f);
                 if (projected is null || HorizontalDistance(player, projected.Value) < 12f ||
                     candidates.Any(existing => HorizontalDistance(existing, projected.Value) < 5f))
                     continue;
@@ -2448,7 +2450,7 @@ public sealed partial class Plugin : IDalamudPlugin
         incidentalAggroLastProgressUtc = now;
         incidentalAggroLastPosition = PlayerPosition();
         incidentalAggroEscapeAttempt = 0;
-        vnav.StopSafe();
+        huntNavigation.StopSafe();
         parkingPathTask = null;
         parkingGroundPathTask = null;
         pendingParkingFlightPath = null;
@@ -2474,7 +2476,7 @@ public sealed partial class Plugin : IDalamudPlugin
 
         if (combat.IsPlayerDead)
         {
-            vnav.StopSafe();
+            huntNavigation.StopSafe();
             if (killConfirmed)
             {
                 ResetIncidentalAggroTracking();
@@ -2496,7 +2498,7 @@ public sealed partial class Plugin : IDalamudPlugin
             if (incidentalAggroClearSinceUtc == DateTime.MinValue)
             {
                 incidentalAggroClearSinceUtc = now;
-                vnav.StopSafe();
+                huntNavigation.StopSafe();
                 status = "Incidental aggro ended; confirming combat is clear before resuming";
                 return;
             }
@@ -2547,7 +2549,7 @@ public sealed partial class Plugin : IDalamudPlugin
             incidentalCombatFallbackActive = true;
             incidentalCombatTargetId = threats[0].GameObjectId;
             nextIncidentalCombatActionUtc = now;
-            vnav.StopSafe("bounded incidental escape exhausted; starting controlled WAR/MRD fallback");
+            huntNavigation.StopSafe("bounded incidental escape exhausted; starting controlled WAR/MRD fallback");
             log.Warning(
                 "Incidental escape exhausted after {Attempts} attempt(s) and {Seconds:0.0}s; switching to the positively identified non-mark attacker {Threat} ({ObjectId})",
                 incidentalAggroEscapeAttempt, (now - incidentalAggroStartedUtc).TotalSeconds,
@@ -2563,7 +2565,7 @@ public sealed partial class Plugin : IDalamudPlugin
             incidentalAggroLastProgressUtc = now;
         }
 
-        if (vnav.IsPathRunningSafe() || vnav.IsPathfindInProgressSafe())
+        if (huntNavigation.IsPathRunningSafe() || huntNavigation.IsPathfindInProgressSafe())
         {
             if ((now - incidentalAggroLastProgressUtc).TotalSeconds < IncidentalAggroRouteRetrySeconds)
             {
@@ -2571,13 +2573,13 @@ public sealed partial class Plugin : IDalamudPlugin
                 return;
             }
 
-            vnav.StopSafe();
+            huntNavigation.StopSafe();
             log.Warning("Incidental-aggro escape route made no progress; sampling another route");
         }
 
-        if (!vnav.IsReadySafe())
+        if (!huntNavigation.IsReadySafe())
         {
-            status = "Incidental combat blocks travel and vnavmesh is not ready; holding the hunt and retrying safely";
+            status = "Incidental combat blocks travel and MappingTheRealm is not ready; holding the hunt and retrying safely";
             return;
         }
 
@@ -2618,7 +2620,7 @@ public sealed partial class Plugin : IDalamudPlugin
         incidentalCombatTargetId = threat.GameObjectId;
         if (condition[ConditionFlag.InFlight] || condition[ConditionFlag.Mounted])
         {
-            vnav.StopSafe("dismounting for bounded incidental attacker fallback");
+            huntNavigation.StopSafe("dismounting for bounded incidental attacker fallback");
             if (now >= nextIncidentalCombatActionUtc)
             {
                 UseGeneralAction(23);
@@ -2641,16 +2643,16 @@ public sealed partial class Plugin : IDalamudPlugin
             {
                 status = $"Incidental attacker {threat.Name.TextValue} is across the S-rank safety radius; holding and retrying ranged clearance only";
             }
-            else if (!vnav.IsPathRunningSafe() && !vnav.IsPathfindInProgressSafe())
+            else if (!huntNavigation.IsPathRunningSafe() && !huntNavigation.IsPathfindInProgressSafe())
             {
                 var desiredCenterRange = threat.HitboxRadius +
                                          (objects.LocalPlayer?.HitboxRadius ?? 0f) + 15f;
-                vnav.MoveCloseToSafe(threat.Position, false, desiredCenterRange);
+                huntNavigation.MoveCloseToSafe(threat.Position, false, desiredCenterRange);
             }
         }
         else
         {
-            vnav.StopSafe("using controlled single-target action on incidental attacker");
+            huntNavigation.StopSafe("using controlled single-target action on incidental attacker");
         }
 
         if (now < nextIncidentalCombatActionUtc)
@@ -2719,7 +2721,7 @@ public sealed partial class Plugin : IDalamudPlugin
             var proposed = new Vector3(start.X + direction.X * distance,
                 fly ? start.Y + 15f : start.Y,
                 start.Z + direction.Y * distance);
-            var candidate = fly ? proposed : vnav.PointOnFloorSafe(proposed, 15f);
+            var candidate = fly ? proposed : huntNavigation.PointOnFloorSafe(proposed, 15f);
             if (candidate is null)
                 continue;
 
@@ -2736,7 +2738,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 }
             }
 
-            if (!vnav.MoveToSafe(candidate.Value, fly))
+            if (!huntNavigation.MoveToSafe(candidate.Value, fly))
                 continue;
             destination = candidate.Value;
             return true;
@@ -3092,7 +3094,7 @@ public sealed partial class Plugin : IDalamudPlugin
             FailWorldVisit("hunt report expired or was invalidated during World Visit");
             return;
         }
-        vnav.StopSafe();
+        huntNavigation.StopSafe();
         if (current is not null)
             log.Information("Travel state entered for {Mark}: arrived on {World}; next territory {Territory}, instance {Instance}",
                 current.CreatureName, targetWorld, current.TerritoryId, current.Instance);
@@ -3104,7 +3106,7 @@ public sealed partial class Plugin : IDalamudPlugin
     private void FailWorldVisit(string reason)
     {
         signals?.Emit(SignalKind.TravelFailed);
-        vnav.StopSafe();
+        huntNavigation.StopSafe();
         FailCurrent(reason);
     }
 
@@ -3293,7 +3295,7 @@ public sealed partial class Plugin : IDalamudPlugin
     {
         if (current is null)
             return;
-        vnav.StopSafe("preparing local instance-change interaction");
+        huntNavigation.StopSafe("preparing local instance-change interaction");
         log.Information("Instance change required: required={Required}, current={Current}, territory={Territory}, preferredAetheryte={Aetheryte}",
             current.Instance, instance, current.TerritoryId, territoryAetheryteId);
         nextActionUtc = DateTime.UtcNow;
@@ -3308,7 +3310,7 @@ public sealed partial class Plugin : IDalamudPlugin
 
     private void BeginPlayerReadyWait(string reason)
     {
-        vnav.StopSafe();
+        huntNavigation.StopSafe();
         playerReadySinceUtc = DateTime.MinValue;
         nextActionUtc = DateTime.MinValue;
         SetState(SentinelState.WaitForPlayerReady,
@@ -3358,11 +3360,11 @@ public sealed partial class Plugin : IDalamudPlugin
 
     private void BeginMeshWait(string reason)
     {
-        vnav.StopSafe();
+        huntNavigation.StopSafe();
         ResetLongApproachFlightStartup();
         nextActionUtc = DateTime.MinValue;
         SetState(SentinelState.WaitForMesh,
-            $"{reason}; holding at the aetheryte until vnavmesh finishes preparing this territory");
+            $"{reason}; holding at the aetheryte until MappingTheRealm finishes preparing this territory");
     }
 
     private void TickWaitForMesh()
@@ -3373,9 +3375,9 @@ public sealed partial class Plugin : IDalamudPlugin
         // Mesh downloads/generation can take minutes. This state intentionally has no timeout,
         // performs no movement or mount toggles, and keeps the active hunt reserved while newer
         // alerts continue to enter the persistent queue.
-        if (!vnav.IsReadySafe())
+        if (!huntNavigation.IsReadySafe())
         {
-            status = $"Waiting at the aetheryte for vnavmesh mesh readiness; " +
+            status = $"Waiting at the aetheryte for MappingTheRealm mesh readiness; " +
                      $"{pendingAlerts.Count} newer hunt(s) queued without replacing {current.CreatureName}";
             return;
         }
@@ -3383,7 +3385,7 @@ public sealed partial class Plugin : IDalamudPlugin
         if (markEverIdentified && alertPoint is null)
         {
             SetState(SentinelState.LocateMark,
-                "vnavmesh mesh is fully ready; resuming entity resolution for the previously identified mark");
+                "MappingTheRealm mesh is fully ready; resuming entity resolution for the previously identified mark");
             return;
         }
 
@@ -3401,12 +3403,12 @@ public sealed partial class Plugin : IDalamudPlugin
             EnsureSsWatchDeadline(DateTime.UtcNow, current.ReceivedAtUtc);
             ResetSsStagingTracking();
             SetState(SentinelState.SsWatch,
-                $"vnavmesh is ready; staging about {SsStagingTargetRadius:0}y from the documented {activeSsProfile.SsName} spawn until the entity is detectable");
+                $"MappingTheRealm is ready; staging about {SsStagingTargetRadius:0}y from the documented {activeSsProfile.SsName} spawn until the entity is detectable");
             return;
         }
 
         SetState(SentinelState.PrepareApproachDestination,
-            "vnavmesh mesh is fully ready; resolving the active hunt's stored alert coordinates");
+            "MappingTheRealm mesh is fully ready; resolving the active hunt's stored alert coordinates");
     }
 
     private void TickPrepareApproachDestination(DateTime now)
@@ -3415,9 +3417,9 @@ public sealed partial class Plugin : IDalamudPlugin
             return;
         if (TrySwitchToVisibleMarkDuringApproach(now))
             return;
-        if (!vnav.IsReadySafe())
+        if (!huntNavigation.IsReadySafe())
         {
-            BeginMeshWait("vnavmesh mesh readiness was lost");
+            BeginMeshWait("MappingTheRealm mesh readiness was lost");
             return;
         }
 
@@ -3558,17 +3560,17 @@ public sealed partial class Plugin : IDalamudPlugin
             return;
         if (TrySwitchToVisibleMarkDuringApproach(now))
             return;
-        if (!vnav.IsReadySafe())
+        if (!huntNavigation.IsReadySafe())
         {
-            vnav.StopSafe("mesh readiness was lost during explicit approach path lifecycle");
+            huntNavigation.StopSafe("mesh readiness was lost during explicit approach path lifecycle");
             ResetApproachRouteTracking(clearProjectionCandidates: false);
-            BeginMeshWait("vnavmesh readiness was lost during the coordinate approach");
+            BeginMeshWait("MappingTheRealm readiness was lost during the coordinate approach");
             return;
         }
         if (approachRecoveryStartedUtc != DateTime.MinValue &&
             (now - approachRecoveryStartedUtc).TotalSeconds >= LocalApproachRecoveryBudgetSeconds)
         {
-            vnav.StopSafe("bounded local approach budget exhausted");
+            huntNavigation.StopSafe("bounded local approach budget exhausted");
             ResetApproachRouteTracking(clearProjectionCandidates: true);
             FailCurrent(
                 $"local approach made no usable progress within {LocalApproachRecoveryBudgetSeconds:0}s; the hunt is unresolved, not dead",
@@ -3584,7 +3586,7 @@ public sealed partial class Plugin : IDalamudPlugin
 
         if (approachRouteUsesFlight && !condition[ConditionFlag.InFlight] &&
             (approachPathTask is not null || approachMovementSubmittedUtc != DateTime.MinValue ||
-             vnav.IsPathRunningSafe() || vnav.PathWaypointCountSafe() > 0))
+             huntNavigation.IsPathRunningSafe() || huntNavigation.PathWaypointCountSafe() > 0))
         {
             PauseLongApproachForFlightRecovery(now,
                 "InFlight was lost before or during the long-distance flying route");
@@ -3597,7 +3599,7 @@ public sealed partial class Plugin : IDalamudPlugin
             ActiveDistanceProfile.WaitingDistance);
         if (distance <= scanRange + ApproachScanTolerance)
         {
-            vnav.StopSafe("reported-coordinate scan range reached");
+            huntNavigation.StopSafe("reported-coordinate scan range reached");
             signals?.Emit(SignalKind.NavigationSucceeded);
             log.Information(
                 "Within entity scan range for {Mark}: {Distance:0.0}y from the projected report; preferred={Preferred:0.0}y, tolerance={Tolerance:0.0}y; switching to mark detection",
@@ -3611,12 +3613,12 @@ public sealed partial class Plugin : IDalamudPlugin
         if (approachPathTask is not null)
         {
             var pathfindElapsed = (now - approachRouteStartedUtc).TotalSeconds;
-            var navPathfinding = vnav.IsNavPathfindInProgressSafe();
+            var navPathfinding = huntNavigation.IsNavPathfindInProgressSafe();
             if (navPathfinding && !approachPathfindingObserved)
             {
                 approachPathfindingObserved = true;
                 log.Information(
-                    "vnavmesh entered pathfinding for {Mark}; mounted={Mounted}, flying={Flying}",
+                    "MappingTheRealm entered pathfinding for {Mark}; mounted={Mounted}, flying={Flying}",
                     current.CreatureName, condition[ConditionFlag.Mounted], condition[ConditionFlag.InFlight]);
             }
 
@@ -3625,7 +3627,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 if (pathfindElapsed >= ApproachPathQueryTimeoutSeconds)
                 {
                     approachPathTask = null;
-                    vnav.StopSafe("bounded local path query timed out");
+                    huntNavigation.StopSafe("bounded local path query timed out");
                     HandleStoppedApproachRoute(now,
                         $"pathfinding exceeded {ApproachPathQueryTimeoutSeconds:0}s without returning a route");
                     return;
@@ -3638,7 +3640,7 @@ public sealed partial class Plugin : IDalamudPlugin
                         current.CreatureName, pathfindElapsed);
                 }
                 status = $"Pathfinding to {current.CreatureName}'s approach waypoint " +
-                         $"({distance:0}y remaining); waiting for vnavmesh without cancelling the request";
+                         $"({distance:0}y remaining); waiting for MappingTheRealm without cancelling the request";
                 return;
             }
 
@@ -3651,7 +3653,7 @@ public sealed partial class Plugin : IDalamudPlugin
             }
             catch (Exception ex)
             {
-                log.Warning(ex, "vnavmesh pathfinding failed for {Mark}", current.CreatureName);
+                log.Warning(ex, "MappingTheRealm pathfinding failed for {Mark}", current.CreatureName);
                 HandleStoppedApproachRoute(now, "pathfinding task failed before movement could begin");
                 return;
             }
@@ -3667,15 +3669,15 @@ public sealed partial class Plugin : IDalamudPlugin
             var lastGap = HorizontalDistance(path[^1], approachRouteTarget ?? approachPoint.Value);
             log.Information(
                 "Pathfinding succeeded for {Mark}: {Count} waypoint(s), first-point gap={FirstGap:0.0}y, endpoint gap={LastGap:0.0}y, movementAllowed={MovementAllowed}",
-                current.CreatureName, path.Count, firstGap, lastGap, vnav.IsMovementAllowedSafe());
+                current.CreatureName, path.Count, firstGap, lastGap, huntNavigation.IsMovementAllowedSafe());
             if (firstGap > 40f)
                 log.Warning(
                     "First path point for {Mark} is {Gap:0.0}y from the current navmesh position; route will be observed during the movement-start grace period",
                     current.CreatureName, firstGap);
 
-            if (!vnav.MovePathSafe(path, approachRouteUsesFlight))
+            if (!huntNavigation.MovePathSafe(path, approachRouteUsesFlight))
             {
-                HandleStoppedApproachRoute(now, "Path.MoveTo rejected the computed waypoint list");
+                HandleStoppedApproachRoute(now, "MTR rejected the computed waypoint list");
                 return;
             }
 
@@ -3685,27 +3687,27 @@ public sealed partial class Plugin : IDalamudPlugin
             approachMovementObserved = false;
             approachLastProgressUtc = now;
             status = $"Route submitted for {current.CreatureName} ({path.Count} waypoints); " +
-                     "waiting for vnavmesh movement to begin";
+                     "waiting for MappingTheRealm movement to begin";
             return;
         }
 
-        var pathRunning = vnav.IsPathRunningSafe();
-        var waypointCount = vnav.PathWaypointCountSafe();
-        var simplePathfinding = vnav.IsPathfindInProgressSafe();
-        var navPathfindingActive = vnav.IsNavPathfindInProgressSafe();
+        var pathRunning = huntNavigation.IsPathRunningSafe();
+        var waypointCount = huntNavigation.PathWaypointCountSafe();
+        var simplePathfinding = huntNavigation.IsPathfindInProgressSafe();
+        var navPathfindingActive = huntNavigation.IsNavPathfindInProgressSafe();
         if (pathRunning || waypointCount > 0)
         {
             if (!approachMovementObserved)
             {
                 approachMovementObserved = true;
-                var activeWaypoints = vnav.PathWaypointsSafe();
+                var activeWaypoints = huntNavigation.PathWaypointsSafe();
                 var activeFirstGap = activeWaypoints.Count > 0
                     ? HorizontalDistance(playerPosition, activeWaypoints[0])
                     : -1f;
                 log.Information(
-                    "vnavmesh entered movement/following for {Mark}: running={Running}, waypoints={Waypoints}/{Submitted}, first-active-point={FirstGap:0.0}y, movementAllowed={MovementAllowed}, mounted={Mounted}, flying={Flying}",
+                    "MappingTheRealm entered movement/following for {Mark}: running={Running}, waypoints={Waypoints}/{Submitted}, first-active-point={FirstGap:0.0}y, movementAllowed={MovementAllowed}, mounted={Mounted}, flying={Flying}",
                     current.CreatureName, pathRunning, waypointCount, approachSubmittedWaypointCount,
-                    activeFirstGap, vnav.IsMovementAllowedSafe(), condition[ConditionFlag.Mounted], condition[ConditionFlag.InFlight]);
+                    activeFirstGap, huntNavigation.IsMovementAllowedSafe(), condition[ConditionFlag.Mounted], condition[ConditionFlag.InFlight]);
             }
             if (waypointCount != approachLastObservedWaypointCount)
             {
@@ -3721,9 +3723,9 @@ public sealed partial class Plugin : IDalamudPlugin
             if (movementAge >= ApproachMovementStartGraceSeconds &&
                 (now - approachLastProgressUtc).TotalSeconds >= ApproachRouteStallSeconds)
             {
-                vnav.StopSafe("approach route remained active without measurable movement after the startup grace period");
+                huntNavigation.StopSafe("approach route remained active without measurable movement after the startup grace period");
                 HandleStoppedApproachRoute(now,
-                    $"movement stalled; running={pathRunning}, waypoints={waypointCount}, movementAllowed={vnav.IsMovementAllowedSafe()}");
+                    $"movement stalled; running={pathRunning}, waypoints={waypointCount}, movementAllowed={huntNavigation.IsMovementAllowedSafe()}");
                 return;
             }
 
@@ -3748,7 +3750,7 @@ public sealed partial class Plugin : IDalamudPlugin
 
             HandleStoppedApproachRoute(now,
                 $"movement state ended after submission; movementStarted={approachMovementObserved}, " +
-                $"running={pathRunning}, waypoints={waypointCount}, movementAllowed={vnav.IsMovementAllowedSafe()}, " +
+                $"running={pathRunning}, waypoints={waypointCount}, movementAllowed={huntNavigation.IsMovementAllowedSafe()}, " +
                 $"mounted={condition[ConditionFlag.Mounted]}, flying={condition[ConditionFlag.InFlight]}");
             return;
         }
@@ -3803,7 +3805,7 @@ public sealed partial class Plugin : IDalamudPlugin
 
         mark = visible;
         MarkWasIdentified(visible);
-        vnav.StopSafe("actual hunt entity became visible during local coordinate approach");
+        huntNavigation.StopSafe("actual hunt entity became visible during local coordinate approach");
         signals?.Emit(SignalKind.Arrived);
         ResetApproachRouteTracking(clearProjectionCandidates: true);
         approachPoint = null;
@@ -3857,7 +3859,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 foreach (var originY in verticalOrigins)
                 {
                     sample.Y = originY;
-                    var floor = vnav.PointOnFloorSafe(sample, radius == 0f ? 8f : 18f);
+                    var floor = huntNavigation.PointOnFloorSafe(sample, radius == 0f ? 8f : 18f);
                     if (floor is null || projected.Any(point => Vector3.Distance(point, floor.Value) < 2f))
                         continue;
                     projected.Add(floor.Value);
@@ -3893,7 +3895,7 @@ public sealed partial class Plugin : IDalamudPlugin
         var target = approachRouteCandidates.Dequeue();
         var remaining = HorizontalDistance(player, approachPoint.Value);
         approachRouteIsSegment = HorizontalDistance(target, approachPoint.Value) > 2f;
-        var pathTask = vnav.PathfindSafe(player, target, useFlight);
+        var pathTask = huntNavigation.PathfindSafe(player, target, useFlight);
         signals?.Emit(SignalKind.NavigationRequested);
         if (pathTask is null) signals?.Emit(SignalKind.NavigationFailed);
         if (pathTask is null)
@@ -3917,7 +3919,7 @@ public sealed partial class Plugin : IDalamudPlugin
         nextActionUtc = DateTime.MinValue;
 
         log.Information(
-            "Submitted explicit vnavmesh {Mode} pathfind for {Mark}: segment={Segment}, targetDistance={TargetDistance:0.0}y, totalRemaining={Remaining:0.0}y, mounted={Mounted}, inFlight={InFlight}",
+            "Submitted explicit MappingTheRealm {Mode} pathfind for {Mark}: segment={Segment}, targetDistance={TargetDistance:0.0}y, totalRemaining={Remaining:0.0}y, mounted={Mounted}, inFlight={InFlight}",
             useFlight ? "flying" : "ground",
             current?.CreatureName ?? "active hunt", approachRouteIsSegment,
             HorizontalDistance(player, target), remaining,
@@ -3956,7 +3958,7 @@ public sealed partial class Plugin : IDalamudPlugin
             {
                 var intended = player + direction * distance + tangent * lateral;
                 intended.Y = 1024f;
-                var projected = vnav.PointOnFloorSafe(intended, 14f);
+                var projected = huntNavigation.PointOnFloorSafe(intended, 14f);
                 if (projected is null ||
                     HorizontalDistance(projected.Value, player) < 12f ||
                     HorizontalDistance(projected.Value, destination) >= remaining ||
@@ -4079,7 +4081,7 @@ public sealed partial class Plugin : IDalamudPlugin
         if (current is null)
             return;
 
-        vnav.StopSafe("confirmed-flight contract was lost");
+        huntNavigation.StopSafe("confirmed-flight contract was lost");
         log.Warning(
             "Long-distance approach paused for {Mark}: {Reason}; mounted={Mounted}, inFlight={InFlight}, flightStatus={FlightStatus}",
             current.CreatureName, reason, condition[ConditionFlag.Mounted],
@@ -4184,7 +4186,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 return;
             }
 
-            vnav.StopSafe();
+            huntNavigation.StopSafe();
             LatchTagRequirement(mark, now);
             if (tagRequired)
             {
@@ -4196,7 +4198,7 @@ public sealed partial class Plugin : IDalamudPlugin
             return;
         }
 
-        vnav.StopSafe();
+        huntNavigation.StopSafe();
         if (huntSearchStartedUtc == DateTime.MinValue)
         {
             huntSearchStartedUtc = now;
@@ -4293,7 +4295,7 @@ public sealed partial class Plugin : IDalamudPlugin
         mark = FindMark();
         if (mark is null)
         {
-            vnav.StopSafe();
+            huntNavigation.StopSafe();
             safePoint = null;
             selectedParkingCandidate = null;
             parkingPathTask = null;
@@ -4330,7 +4332,7 @@ public sealed partial class Plugin : IDalamudPlugin
                     ParkingLandingHorizontalTolerance,
                     ParkingLandingVerticalTolerance))
             {
-                vnav.StopSafe();
+                huntNavigation.StopSafe();
                 if (!RevalidateParkingForLanding(mark, out var reason))
                 {
                     RestartSafeParkingAfterRevalidation(mark, reason);
@@ -4358,7 +4360,7 @@ public sealed partial class Plugin : IDalamudPlugin
             else if (parkingLastProgressUtc != DateTime.MinValue &&
                      (now - parkingLastProgressUtc).TotalSeconds >= ParkingRouteStallSeconds)
             {
-                vnav.StopSafe("safe parking route stalled without movement");
+                huntNavigation.StopSafe("safe parking route stalled without movement");
                 log.Warning("Safe parking route stalled for {Seconds}s; trying another candidate",
                     ParkingRouteStallSeconds);
                 if (!TryStartNextParkingRoute(true, mark))
@@ -4376,11 +4378,11 @@ public sealed partial class Plugin : IDalamudPlugin
                 return;
             }
         }
-        if ((now - stateSinceUtc).TotalSeconds > 4 && !vnav.IsPathRunningSafe() && !vnav.IsPathfindInProgressSafe())
+        if ((now - stateSinceUtc).TotalSeconds > 4 && !huntNavigation.IsPathRunningSafe() && !huntNavigation.IsPathfindInProgressSafe())
         {
             if (!TryStartNextParkingRoute(true, mark))
             {
-                vnav.StopSafe();
+                huntNavigation.StopSafe();
                 if (RegisterParkingRecoveryFailure(mark,
                         "all sampled parking routes stopped before arrival", now))
                     return;
@@ -4401,7 +4403,7 @@ public sealed partial class Plugin : IDalamudPlugin
         mark = FindMark();
         if (mark is null)
         {
-            vnav.StopSafe();
+            huntNavigation.StopSafe();
             safePoint = null;
             selectedParkingCandidate = null;
             selectedParkingPath = null;
@@ -4422,7 +4424,7 @@ public sealed partial class Plugin : IDalamudPlugin
         {
             if ((now - stateSinceUtc).TotalSeconds >= LandingAttemptTimeoutSeconds)
             {
-                vnav.StopSafe("safe parking landing attempt timed out");
+                huntNavigation.StopSafe("safe parking landing attempt timed out");
                 log.Warning("Landing at the selected parking point did not complete within {Seconds}s; trying another candidate",
                     LandingAttemptTimeoutSeconds);
                 if (TryStartNextParkingRoute(true, mark))
@@ -4468,9 +4470,9 @@ public sealed partial class Plugin : IDalamudPlugin
     {
         ResetParkingFacingSettleTracking();
         LatchTagRequirement(target, now);
-        if (!vnav.IsReadySafe())
+        if (!huntNavigation.IsReadySafe())
         {
-            reason = "vnavmesh was not ready";
+            reason = "MappingTheRealm was not ready";
             return false;
         }
 
@@ -4489,7 +4491,7 @@ public sealed partial class Plugin : IDalamudPlugin
                                 (ParkingSettleMaximumDistance - ParkingSettleMinimumDistance);
         var intendedOutward = origin + away * requestedDistance;
         intendedOutward.Y = origin.Y;
-        var projectedOutward = vnav.PointOnFloorSafe(intendedOutward, 1.5f);
+        var projectedOutward = huntNavigation.PointOnFloorSafe(intendedOutward, 1.5f);
         if (projectedOutward is null)
         {
             reason = "the tiny outward ground point could not be projected";
@@ -4527,12 +4529,12 @@ public sealed partial class Plugin : IDalamudPlugin
         parkingSettleOutwardPoint = outward;
         parkingSettleMarkPosition = target.Position;
         parkingSettleDistance = actualDistance;
-        parkingSettlePathTask = vnav.PathfindAvoidSafe(parkingSettleOrigin, parkingSettleOutwardPoint,
+        parkingSettlePathTask = huntNavigation.PathfindAvoidSafe(parkingSettleOrigin, parkingSettleOutwardPoint,
             false, target.Position, protectedRadius);
         if (parkingSettlePathTask is null)
         {
             ResetParkingFacingSettleTracking();
-            reason = "vnavmesh could not start the outward path validation";
+            reason = "MappingTheRealm could not start the outward path validation";
             return false;
         }
 
@@ -4636,17 +4638,17 @@ public sealed partial class Plugin : IDalamudPlugin
                 parkingSettleOrigin, parkingSettleOutwardPoint, path, target))
         {
             FinishParkingFacingSettle(target,
-                "vnavmesh did not provide a safe tiny outward path; settle skipped", false);
+                "MappingTheRealm did not provide a safe tiny outward path; settle skipped", false);
             return;
         }
 
         parkingSettleOutwardPath = path;
-        parkingSettlePathTask = vnav.PathfindAvoidSafe(parkingSettleOutwardPoint, parkingSettleOrigin,
+        parkingSettlePathTask = huntNavigation.PathfindAvoidSafe(parkingSettleOutwardPoint, parkingSettleOrigin,
             false, target.Position, ProtectedCenterRadius(target));
         if (parkingSettlePathTask is null)
         {
             FinishParkingFacingSettle(target,
-                "vnavmesh could not start return-path validation; settle skipped before moving", false);
+                "MappingTheRealm could not start return-path validation; settle skipped before moving", false);
             return;
         }
 
@@ -4682,13 +4684,13 @@ public sealed partial class Plugin : IDalamudPlugin
                 parkingSettleOutwardPoint, parkingSettleOrigin, path, target))
         {
             FinishParkingFacingSettle(target,
-                "vnavmesh did not provide a safe tiny return path; settle skipped before moving", false);
+                "MappingTheRealm did not provide a safe tiny return path; settle skipped before moving", false);
             return;
         }
 
         parkingSettleReturnPath = path;
         if (parkingSettleOutwardPath is null ||
-            !vnav.MovePathSafe(parkingSettleOutwardPath, false))
+            !huntNavigation.MovePathSafe(parkingSettleOutwardPath, false))
         {
             FinishParkingFacingSettle(target,
                 "the validated outward movement could not be submitted; settle skipped", false);
@@ -4727,9 +4729,9 @@ public sealed partial class Plugin : IDalamudPlugin
 
         var elapsed = (now - parkingSettlePhaseStartedUtc).TotalSeconds;
         var routeStopped = elapsed >= ParkingSettleStoppedPathGraceSeconds &&
-                           !vnav.IsPathRunningSafe() &&
-                           !vnav.IsPathfindInProgressSafe() &&
-                           !vnav.IsNavPathfindInProgressSafe();
+                           !huntNavigation.IsPathRunningSafe() &&
+                           !huntNavigation.IsPathfindInProgressSafe() &&
+                           !huntNavigation.IsNavPathfindInProgressSafe();
         if (elapsed < ParkingSettleMovementTimeoutSeconds && !routeStopped)
         {
             status = returning
@@ -4759,7 +4761,7 @@ public sealed partial class Plugin : IDalamudPlugin
         if (parkingSettleReturnPath is null ||
             !ParkingFacingSettlePathIsUsable(
                 parkingSettleOutwardPoint, parkingSettleOrigin, parkingSettleReturnPath, target) ||
-            !vnav.MovePathSafe(parkingSettleReturnPath, false))
+            !huntNavigation.MovePathSafe(parkingSettleReturnPath, false))
             return false;
 
         parkingSettlePhase = ParkingSettlePhase.MovingBack;
@@ -4846,7 +4848,7 @@ public sealed partial class Plugin : IDalamudPlugin
         string reason,
         bool completed)
     {
-        vnav.StopSafe(completed
+        huntNavigation.StopSafe(completed
             ? "natural post-landing facing settle complete"
             : "natural post-landing facing settle skipped or ended");
         var clearance = target is null ? (float?)null : ClearanceFromMark(target);
@@ -4885,7 +4887,7 @@ public sealed partial class Plugin : IDalamudPlugin
         mark = FindMark();
         if (mark is null)
         {
-            vnav.StopSafe();
+            huntNavigation.StopSafe();
             SetState(SentinelState.LocateMark,
                 "Mark temporarily not visible from safe wait; beginning bounded reacquisition without inferring death");
             return;
@@ -4945,7 +4947,7 @@ public sealed partial class Plugin : IDalamudPlugin
         mark = FindMark();
         if (mark is null)
         {
-            vnav.StopSafe();
+            huntNavigation.StopSafe();
             if (tagEntityMissingSinceUtc == DateTime.MinValue)
                 tagEntityMissingSinceUtc = now;
             if ((now - tagEntityMissingSinceUtc).TotalSeconds >= TagEntityReacquireSeconds)
@@ -5056,7 +5058,7 @@ public sealed partial class Plugin : IDalamudPlugin
         if (!tagCycle.CanDispatch(IsExactCheckpointMark(mark), !mark.IsDead && mark.CurrentHp > 0,
                 CombatController.IsMarkInCombat(mark), CombatController.HpPercent(mark), ActiveDistanceProfile.EngageHpPercent))
         {
-            vnav.StopSafe();
+            huntNavigation.StopSafe();
             status = $"Waiting for the exact active mark to meet the {tagCycle.Pending?.Label}";
             return;
         }
@@ -5080,7 +5082,7 @@ public sealed partial class Plugin : IDalamudPlugin
         if (clearance <= TagApproachClearance + 1f)
         {
             TickTagGroundApproach(mark, clearance, now);
-            vnav.StopSafe();
+            huntNavigation.StopSafe();
             if (now >= nextActionUtc && CanActAfterRevival() &&
                 tagCycle.Pending is { } checkpoint && tagCycle.CanDispatch(IsExactCheckpointMark(mark),
                     !mark.IsDead && mark.CurrentHp > 0, CombatController.IsMarkInCombat(mark),
@@ -5126,7 +5128,7 @@ public sealed partial class Plugin : IDalamudPlugin
         mark = FindMark();
         if (mark is null)
         {
-            vnav.StopSafe();
+            huntNavigation.StopSafe();
             SetState(SentinelState.LocateMark,
                 "Mark left object range during retreat; stopped safely and beginning bounded reacquisition");
             return;
@@ -5144,7 +5146,7 @@ public sealed partial class Plugin : IDalamudPlugin
             if (ClearanceAtPoint(safePoint.Value, mark) < ActiveDistanceProfile.WaitingDistance - 0.5f ||
                 !ProtectedSegmentIsSafe(PlayerPosition(), safePoint.Value, mark.Position, protectedRadius, true))
             {
-                vnav.StopSafe();
+                huntNavigation.StopSafe();
                 log.Information("Post-tag retreat target invalidated by mark movement; selecting a new safe target");
                 BeginGroundRetreat(mark, postTag: true);
                 return;
@@ -5152,7 +5154,7 @@ public sealed partial class Plugin : IDalamudPlugin
             if (HorizontalDistance(PlayerPosition(), safePoint.Value) <= 5f &&
                 ClearanceFromMark(mark) >= ActiveDistanceProfile.WaitingDistance - 0.5f)
             {
-                vnav.StopSafe();
+                huntNavigation.StopSafe();
                 var finalClearance = ClearanceFromMark(mark);
                 postTagRetreatActive = false;
                 status = $"Retreat complete; holding position {finalClearance:0}y from mark";
@@ -5163,15 +5165,15 @@ public sealed partial class Plugin : IDalamudPlugin
         }
         if (!postTagRetreatActive && ClearanceFromMark(mark) >= ActiveDistanceProfile.WaitingDistance - 2f)
         {
-            vnav.StopSafe();
+            huntNavigation.StopSafe();
             SetState(SentinelState.SafeWait, pullCycleTagged ? "Confirmed tag completed; safe radius restored" : "Safe radius restored");
             return;
         }
-        if ((now - stateSinceUtc).TotalSeconds > 4 && !vnav.IsPathRunningSafe() && !vnav.IsPathfindInProgressSafe())
+        if ((now - stateSinceUtc).TotalSeconds > 4 && !huntNavigation.IsPathRunningSafe() && !huntNavigation.IsPathfindInProgressSafe())
         {
             if (!TryStartNextParkingRoute(false, mark))
             {
-                vnav.StopSafe();
+                huntNavigation.StopSafe();
                 SetState(SentinelState.SafeWait, "No ground-retreat route was reachable; holding position");
                 return;
             }
@@ -5343,10 +5345,10 @@ public sealed partial class Plugin : IDalamudPlugin
                      $"{current.TerritoryId}; holding the SS watch without abandoning it";
             return;
         }
-        if (!vnav.IsReadySafe())
+        if (!huntNavigation.IsReadySafe())
         {
-            vnav.StopSafe();
-            status = $"Waiting for vnavmesh readiness before staging for {activeSsProfile.SsName}; " +
+            huntNavigation.StopSafe();
+            status = $"Waiting for MappingTheRealm readiness before staging for {activeSsProfile.SsName}; " +
                      "the SS watch remains active";
             return;
         }
@@ -5392,7 +5394,7 @@ public sealed partial class Plugin : IDalamudPlugin
             var remaining = HorizontalDistance(PlayerPosition(), ssStagingDestination.Value);
             if (remaining <= SsStagingArrivalDistance)
             {
-                vnav.StopSafe();
+                huntNavigation.StopSafe();
                 if (!RevalidateSsStagingDestination(anchor, out var reason))
                 {
                     log.Information("{Reason}", reason);
@@ -5411,7 +5413,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 return;
             }
 
-            if (vnav.IsPathRunningSafe() || vnav.IsPathfindInProgressSafe())
+            if (huntNavigation.IsPathRunningSafe() || huntNavigation.IsPathfindInProgressSafe())
             {
                 status = $"Navigating to SS staging area for {activeSsProfile.SsName} ({remaining:0}y remaining)";
                 return;
@@ -5473,7 +5475,7 @@ public sealed partial class Plugin : IDalamudPlugin
         selectedSsStagingPath = null;
         ssStagingDestination = null;
 
-        if (!ssStagingProjectionFailureLogged && vnav.PointOnFloorSafe(anchor, 10f) is null)
+        if (!ssStagingProjectionFailureLogged && huntNavigation.PointOnFloorSafe(anchor, 10f) is null)
         {
             ssStagingProjectionFailureLogged = true;
             log.Information("Fixed SS coordinate projection failed; trying nearby candidate");
@@ -5497,7 +5499,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 offset = Vector3.Normalize(offset) * SsStagingTargetRadius;
                 var candidate = anchor + offset;
                 candidate.Y = 1024f;
-                var projected = vnav.PointOnFloorSafe(candidate, 8f);
+                var projected = huntNavigation.PointOnFloorSafe(candidate, 8f);
                 var anchorDistance = projected is null
                     ? 0f
                     : HorizontalDistance(projected.Value, anchor);
@@ -5537,7 +5539,7 @@ public sealed partial class Plugin : IDalamudPlugin
                     away.X * MathF.Sin(radians) + away.Z * MathF.Cos(radians));
                 var candidate = anchor + direction * radius;
                 candidate.Y = 1024f;
-                var projected = vnav.PointOnFloorSafe(candidate, 8f);
+                var projected = huntNavigation.PointOnFloorSafe(candidate, 8f);
                 var anchorDistance = projected is null
                     ? 0f
                     : HorizontalDistance(projected.Value, anchor);
@@ -5572,7 +5574,7 @@ public sealed partial class Plugin : IDalamudPlugin
             var queryRadius = startDistance < protectedRadius
                 ? MathF.Max(1f, startDistance - 1f)
                 : protectedRadius;
-            var pathTask = vnav.PathfindAvoidSafe(PlayerPosition(), candidate.Position, true, anchor, queryRadius);
+            var pathTask = huntNavigation.PathfindAvoidSafe(PlayerPosition(), candidate.Position, true, anchor, queryRadius);
             if (pathTask is null)
                 continue;
 
@@ -5632,7 +5634,7 @@ public sealed partial class Plugin : IDalamudPlugin
             }
 
             var flightPath = pendingSsStagingFlightPath;
-            if (flightPath is null || flightPath.Count == 0 || !vnav.MovePathSafe(flightPath, true))
+            if (flightPath is null || flightPath.Count == 0 || !huntNavigation.MovePathSafe(flightPath, true))
             {
                 RejectSsStagingCandidate(now, anchor,
                     "SS staging candidate rejected: validated flight route became unavailable");
@@ -5660,7 +5662,7 @@ public sealed partial class Plugin : IDalamudPlugin
         {
             if ((now - ssStagingPathStartedUtc).TotalSeconds <= SsStagingPathQueryTimeoutSeconds)
             {
-                status = "Validating a protected vnavmesh route to the fixed SS staging area";
+                status = "Validating a protected MappingTheRealm route to the fixed SS staging area";
                 return;
             }
             RejectSsStagingCandidate(now, anchor,
@@ -5691,10 +5693,10 @@ public sealed partial class Plugin : IDalamudPlugin
         }
 
         var groundAnchor = new Vector3(anchor.X, 1024f, anchor.Z);
-        var groundGoal = vnav.PointOnFloorSafe(groundAnchor, 10f);
+        var groundGoal = huntNavigation.PointOnFloorSafe(groundAnchor, 10f);
         var groundPathTask = groundGoal is null
             ? null
-            : vnav.PathfindSafe(candidate.Position, groundGoal.Value, false);
+            : huntNavigation.PathfindSafe(candidate.Position, groundGoal.Value, false);
         if (groundGoal is null || groundPathTask is null)
         {
             RejectSsStagingCandidate(now, anchor,
@@ -5766,7 +5768,7 @@ public sealed partial class Plugin : IDalamudPlugin
 
     private void InvalidateSsStagingRoute(DateTime now)
     {
-        vnav.StopSafe();
+        huntNavigation.StopSafe();
         ssStagingDestination = null;
         selectedSsStagingCandidate = null;
         ssStagingPathTask = null;
@@ -5795,9 +5797,9 @@ public sealed partial class Plugin : IDalamudPlugin
                 "Tag gate is open; suspending safe parking until the ranged tag is confirmed");
             return;
         }
-        if (!vnav.IsReadySafe())
+        if (!huntNavigation.IsReadySafe())
         {
-            BeginMeshWait("vnavmesh readiness was lost before dynamic safe parking");
+            BeginMeshWait("MappingTheRealm readiness was lost before dynamic safe parking");
             return;
         }
         if (parkingRecoveryStartedUtc == DateTime.MinValue)
@@ -5809,7 +5811,7 @@ public sealed partial class Plugin : IDalamudPlugin
         PrepareParkingCandidates(target, ActiveDistanceProfile.WaitingDistance, preferCrowd: true);
         if (!TryStartNextParkingRoute(fly, target))
         {
-            vnav.StopSafe();
+            huntNavigation.StopSafe();
             if (RegisterParkingRecoveryFailure(target,
                     "no sampled safe parking route was available", DateTime.UtcNow))
                 return;
@@ -5838,7 +5840,7 @@ public sealed partial class Plugin : IDalamudPlugin
             preferCrowd: postTag, randomizedRetreat: postTag);
         if (!TryStartNextParkingRoute(false, target))
         {
-            vnav.StopSafe();
+            huntNavigation.StopSafe();
             postTagRetreatActive = false;
             if (!postTag && RegisterParkingRecoveryFailure(target,
                     "no sampled ground-retreat route was available", DateTime.UtcNow))
@@ -5925,7 +5927,7 @@ public sealed partial class Plugin : IDalamudPlugin
                     var candidate = target.Position + towardCrowd * radialDistance +
                                     tangent * lateralOffsets[offsetIndex];
                     candidate.Y = 1024f;
-                    var projected = vnav.PointOnFloorSafe(candidate, 12f);
+                    var projected = huntNavigation.PointOnFloorSafe(candidate, 12f);
                     if (projected is null ||
                         VerticalSeparation(projected.Value, target.Position) > ParkingMaximumVerticalSeparation ||
                         ClearanceAtPoint(projected.Value, target) < clearance - 0.5f ||
@@ -5973,7 +5975,7 @@ public sealed partial class Plugin : IDalamudPlugin
                     away.X * sin + away.Z * cos);
                 var candidate = target.Position + direction * (centerRadius + extra);
                 candidate.Y = 1024f;
-                var projected = vnav.PointOnFloorSafe(candidate, 12f);
+                var projected = huntNavigation.PointOnFloorSafe(candidate, 12f);
                 if (projected is null ||
                     VerticalSeparation(projected.Value, target.Position) > ParkingMaximumVerticalSeparation ||
                     HorizontalDistance(projected.Value, target.Position) < minimumCenterDistance ||
@@ -6025,7 +6027,7 @@ public sealed partial class Plugin : IDalamudPlugin
                     crowdFallbackAnnounced = true;
                     log.Information("No safe crowd candidate; using standard parking");
                 }
-                if (!vnav.MoveToSafe(candidate.Position, fly))
+                if (!huntNavigation.MoveToSafe(candidate.Position, fly))
                     continue;
                 selectedParkingCandidate = candidate;
                 safePoint = candidate.Position;
@@ -6052,13 +6054,13 @@ public sealed partial class Plugin : IDalamudPlugin
             var queryAvoidRadius = allowOutwardEscape
                 ? MathF.Max(1f, startDistance - 1f)
                 : protectedRadius;
-            var pathTask = vnav.PathfindAvoidSafe(
+            var pathTask = huntNavigation.PathfindAvoidSafe(
                 PlayerPosition(), candidate.Position, fly, target.Position, queryAvoidRadius);
             if (pathTask is null)
             {
                 log.Information(candidate.IsRandomizedRetreat
-                    ? "Retreat candidate rejected: vnavmesh could not start a protected path query"
-                    : $"Rejected {(candidate.IsCrowd ? "crowd" : "geometric")} parking candidate: vnavmesh could not start a protected path query");
+                    ? "Retreat candidate rejected: MappingTheRealm could not start a protected path query"
+                    : $"Rejected {(candidate.IsCrowd ? "crowd" : "geometric")} parking candidate: MappingTheRealm could not start a protected path query");
                 continue;
             }
 
@@ -6158,8 +6160,8 @@ public sealed partial class Plugin : IDalamudPlugin
             }
 
             RejectParkingCandidate(target, now, candidate.IsRandomizedRetreat
-                ? "Retreat candidate rejected: protected vnavmesh path query timed out"
-                : $"Rejected {(candidate.IsCrowd ? "crowd" : "geometric")} parking candidate: protected vnavmesh path query timed out");
+                ? "Retreat candidate rejected: protected MappingTheRealm path query timed out"
+                : $"Rejected {(candidate.IsCrowd ? "crowd" : "geometric")} parking candidate: protected MappingTheRealm path query timed out");
             return;
         }
 
@@ -6178,8 +6180,8 @@ public sealed partial class Plugin : IDalamudPlugin
         if (path is null || path.Count == 0)
         {
             RejectParkingCandidate(target, now, candidate.IsRandomizedRetreat
-                ? "Retreat candidate rejected: vnavmesh found no protected route"
-                : $"Rejected {(candidate.IsCrowd ? "crowd" : "geometric")} parking candidate: vnavmesh found no protected route");
+                ? "Retreat candidate rejected: MappingTheRealm found no protected route"
+                : $"Rejected {(candidate.IsCrowd ? "crowd" : "geometric")} parking candidate: MappingTheRealm found no protected route");
             return;
         }
 
@@ -6235,10 +6237,10 @@ public sealed partial class Plugin : IDalamudPlugin
                              TagApproachClearance;
         var intendedGoal = target.Position + away * tagCenterRange;
         intendedGoal.Y = 1024f;
-        var groundGoal = vnav.PointOnFloorSafe(intendedGoal, 8f);
+        var groundGoal = huntNavigation.PointOnFloorSafe(intendedGoal, 8f);
         var groundTask = groundGoal is null
             ? null
-            : vnav.PathfindSafe(candidate.Position, groundGoal.Value, false);
+            : huntNavigation.PathfindSafe(candidate.Position, groundGoal.Value, false);
         if (groundGoal is null || groundTask is null)
             return false;
 
@@ -6256,7 +6258,7 @@ public sealed partial class Plugin : IDalamudPlugin
         List<Vector3> path,
         DateTime now)
     {
-        if (!vnav.MovePathSafe(path, parkingPathUsesFlight))
+        if (!huntNavigation.MovePathSafe(path, parkingPathUsesFlight))
         {
             RejectParkingCandidate(target, now,
                 "Parking candidate rejected: validated route became unavailable before movement");
@@ -6325,7 +6327,7 @@ public sealed partial class Plugin : IDalamudPlugin
             return;
         }
 
-        vnav.StopSafe();
+        huntNavigation.StopSafe();
         if (postTagRetreatActive)
         {
             postTagRetreatActive = false;
@@ -6394,7 +6396,7 @@ public sealed partial class Plugin : IDalamudPlugin
 
     private void RestartSafeParkingAfterRevalidation(IBattleChara target, string reason)
     {
-        vnav.StopSafe();
+        huntNavigation.StopSafe();
         log.Information("{Reason}", reason);
         status = reason;
         BeginSafeParking(target, true);
@@ -6608,7 +6610,7 @@ public sealed partial class Plugin : IDalamudPlugin
     {
         if (path is null || path.Count == 0)
         {
-            reason = "vnavmesh found no ground path to the hunt side";
+            reason = "MappingTheRealm found no ground path to the hunt side";
             return false;
         }
 
@@ -6901,7 +6903,7 @@ public sealed partial class Plugin : IDalamudPlugin
         ResetPendingTagDispatch();
         discardAtUldah = false;
         discardReason = string.Empty;
-        vnav.StopSafe();
+        huntNavigation.StopSafe();
         var now = DateTime.UtcNow;
         BeginDeadPostKillRewardGrace(now);
         MarkKilled(current, now);
@@ -6967,7 +6969,7 @@ public sealed partial class Plugin : IDalamudPlugin
         if (TryBlockAutomaticHuntExit(source, state, reason))
             return;
 
-        vnav.StopSafe();
+        huntNavigation.StopSafe();
         discardAtUldah = true;
         discardReason = reason;
         nextActionUtc = DateTime.UtcNow;
@@ -6984,7 +6986,7 @@ public sealed partial class Plugin : IDalamudPlugin
         ResetSsWatchLifetime();
         worldTravel = null;
         ResetInstanceRangeRecovery();
-        vnav.StopSafe();
+        huntNavigation.StopSafe();
         ResetParkingFacingSettleTracking();
         if (current is not null)
             faloopReportIdsByAlertKey.Remove(current.Key);
@@ -7126,7 +7128,7 @@ public sealed partial class Plugin : IDalamudPlugin
         if (!tagRequired)
             return;
 
-        vnav.StopSafe("tag requirement supersedes parking and landing");
+        huntNavigation.StopSafe("tag requirement supersedes parking and landing");
         ResetParkingFacingSettleTracking();
         parkingPathTask = null;
         parkingGroundPathTask = null;
@@ -7153,7 +7155,7 @@ public sealed partial class Plugin : IDalamudPlugin
             tagLandingStartedUtc = now;
             tagLandingLastProgressUtc = now;
             tagLandingLastPosition = PlayerPosition();
-            vnav.StopSafe("beginning tag-required landing");
+            huntNavigation.StopSafe("beginning tag-required landing");
             log.Information(
                 "Tag requirement took priority while mounted/flying; beginning landing and dismount for {Mark}",
                 target.Name.TextValue);
@@ -7162,7 +7164,7 @@ public sealed partial class Plugin : IDalamudPlugin
         if (!condition[ConditionFlag.InFlight])
         {
             tagLandingPoint = null;
-            vnav.StopSafe("dismounting on the ground for tag recovery");
+            huntNavigation.StopSafe("dismounting on the ground for tag recovery");
             if (now >= nextActionUtc)
             {
                 UseGeneralAction(23);
@@ -7183,12 +7185,12 @@ public sealed partial class Plugin : IDalamudPlugin
         {
             if (Vector3.Distance(player, tagLandingPoint.Value) <= 5f)
             {
-                vnav.StopSafe("tag landing recovery point reached");
+                huntNavigation.StopSafe("tag landing recovery point reached");
                 tagLandingPoint = null;
                 tagLandingStartedUtc = now;
                 nextActionUtc = now;
             }
-            else if ((vnav.IsPathRunningSafe() || vnav.IsPathfindInProgressSafe()) &&
+            else if ((huntNavigation.IsPathRunningSafe() || huntNavigation.IsPathfindInProgressSafe()) &&
                      (now - tagLandingLastProgressUtc).TotalSeconds < TagRouteStallSeconds)
             {
                 status = $"Tag required: moving to a safe landing point before dismounting for {target.Name.TextValue}";
@@ -7196,7 +7198,7 @@ public sealed partial class Plugin : IDalamudPlugin
             }
             else
             {
-                vnav.StopSafe("tag landing recovery route stalled");
+                huntNavigation.StopSafe("tag landing recovery route stalled");
                 tagLandingPoint = null;
                 tagRecoveryFailures++;
                 tagLandingLastProgressUtc = now;
@@ -7207,7 +7209,7 @@ public sealed partial class Plugin : IDalamudPlugin
             TryStartTagLandingRecovery(target, now))
             return;
 
-        vnav.StopSafe("requesting normal landing for required tag");
+        huntNavigation.StopSafe("requesting normal landing for required tag");
         if (now >= nextActionUtc)
         {
             UseGeneralAction(23);
@@ -7233,12 +7235,12 @@ public sealed partial class Plugin : IDalamudPlugin
         {
             var sample = player + away * outward + tangent * lateral;
             sample.Y = 1024f;
-            var floor = vnav.PointOnFloorSafe(sample, 12f);
+            var floor = huntNavigation.PointOnFloorSafe(sample, 12f);
             if (floor is null ||
                 ClearanceAtPoint(floor.Value, target) < ActiveDistanceProfile.EmergencyDistance ||
                 !ProtectedSegmentIsSafe(player, floor.Value, target.Position,
                     ProtectedCenterRadius(target), true) ||
-                !vnav.MoveToSafe(floor.Value, true))
+                !huntNavigation.MoveToSafe(floor.Value, true))
                 continue;
 
             tagLandingPoint = floor.Value;
@@ -7370,7 +7372,7 @@ public sealed partial class Plugin : IDalamudPlugin
         ResetPendingTagDispatch();
         postTagRetreatActive = false;
         pullResetCandidateSinceUtc = DateTime.MinValue;
-        vnav.StopSafe();
+        huntNavigation.StopSafe();
         log.Information(
             "Reset confirmed: same {Mark} entity {ObjectId}, previous combat=true, previous tag={PreviousTag}, combat=false, HP={Hp:0.0}%, stable={Stable:0.0}s; completed pull cycle {PullCycle}",
             target.Name.TextValue, target.GameObjectId, completedCycleTagged,
@@ -7894,7 +7896,7 @@ public sealed partial class Plugin : IDalamudPlugin
                     $"mounted={mounted}, inFlight={inFlight}, mountRequests={longApproachMountRequests}, " +
                     $"takeoffRequests={longApproachTakeoffRequests}, flightAvailabilityKnown={flightAvailabilityKnown}, " +
                     $"flightAvailable={flightAvailable}, flightStatus={GetFlightAllowedStatusDiagnostic()}";
-                vnav.StopSafe("both bounded long-distance flight-startup cycles failed");
+                huntNavigation.StopSafe("both bounded long-distance flight-startup cycles failed");
                 log.Error("Final abandonment after second flight-startup failure: {Reason}; refusing to begin a cross-map ground run for {Mark}",
                     reason, current?.CreatureName ?? "active hunt");
                 FailCurrent(reason, HuntExitRequestSource.RecoveryBudget);
@@ -7930,7 +7932,7 @@ public sealed partial class Plugin : IDalamudPlugin
         bool flightAvailabilityKnown,
         bool flightAvailable)
     {
-        vnav.StopSafe("first long-distance flight-startup cycle timed out");
+        huntNavigation.StopSafe("first long-distance flight-startup cycle timed out");
         log.Warning(
             "Long-distance flight-startup cycle 1/2 timed out after {Budget:0.0}s for {Mark}: mounted={Mounted}, inFlight={InFlight}, mountRequests={MountRequests}, takeoffRequests={TakeoffRequests}, flightAvailabilityKnown={FlightAvailabilityKnown}, flightAvailable={FlightAvailable}, flightStatus={FlightStatus}",
             LongApproachFlightStartupCycleBudgetSeconds, current?.CreatureName ?? "active hunt",
@@ -7960,7 +7962,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 $"flight-startup recovery could not confirm a clean unmounted reset within " +
                 $"{LongApproachFlightResetBudgetSeconds:0}s before cycle 2; mounted={mounted}, " +
                 $"inFlight={inFlight}, mounting={mounting}, resetRequests={longApproachFlightResetRequests}";
-            vnav.StopSafe("flight-startup reset could not prepare the second bounded cycle");
+            huntNavigation.StopSafe("flight-startup reset could not prepare the second bounded cycle");
             log.Error(
                 "Final abandonment during second flight-startup preparation: {Reason}; refusing to begin a cross-map ground run for {Mark}",
                 reason, current?.CreatureName ?? "active hunt");
@@ -8094,7 +8096,7 @@ public sealed partial class Plugin : IDalamudPlugin
             source, requestedFromState, active.CreatureName, liveMark.GameObjectId, hp,
             travel.CurrentWorld, clientState.TerritoryType, loadedInstance, reason);
 
-        vnav.StopSafe("visible live current entity vetoed automatic hunt exit");
+        huntNavigation.StopSafe("visible live current entity vetoed automatic hunt exit");
         var removedFalseKillRecord = killedAlerts.Remove(active.Key);
         killConfirmed = false;
         discardAtUldah = false;

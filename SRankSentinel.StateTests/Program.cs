@@ -110,7 +110,7 @@ using SRankSentinel;
     ("unprojectable destination escalates to approximate flight then abandonment", ProjectionRecoveryIsBounded),
     ("parking candidates honor the configured preferred clearance", ParkingUsesPreferredClearance),
     ("landing waits for horizontal alignment at the selected safe point", ParkingLandingRejectsShortStop),
-    ("landing accepts normal vnavmesh endpoint tolerance once safely aligned", ParkingLandingAcceptsAlignedDescent),
+    ("landing accepts normal MappingTheRealm endpoint tolerance once safely aligned", ParkingLandingAcceptsAlignedDescent),
     ("post-landing facing settle accepts a safe tiny outward step", ParkingFacingSettleAcceptsSafeStep),
     ("post-landing facing settle is suppressed for tag or unsafe terrain", ParkingFacingSettleIsOptionalAndSafe),
     ("visible live mark blocks an automatic FailCurrent request", LiveMarkBlocksFailCurrent),
@@ -478,7 +478,7 @@ static void InstanceRaisedPlinth()
     var crystal = new System.Numerics.Vector3(12, 0, 0);
     System.Numerics.Vector3? Project(System.Numerics.Vector3 sample, float extent)
     {
-        // Match vnavmesh's documented floor condition: pt.Y must be <= sample.Y.
+        // Match MappingTheRealm's documented floor condition: pt.Y must be <= sample.Y.
         const float groundY = 0.4f;
         return sample.Y >= groundY ? new(sample.X, groundY, sample.Z) : null;
     }

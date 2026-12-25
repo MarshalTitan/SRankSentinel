@@ -7,21 +7,21 @@ const assert = (condition, message) => { if (!condition) throw new Error(message
 const project = read("SRankSentinel.csproj");
 const pin = JSON.parse(read("sentinelcore-packages.json"));
 const locked = JSON.parse(read("packages.lock.json")).dependencies["net10.0-windows7.0"];
-assert(pin.version === "0.9.2" && pin.release === "v0.9.2.0" &&
-  pin.commit === "4af93f90859349a56dd2fbac2b6893be4e61e28f", "Wrong Core release pin.");
+assert(pin.version === "0.10.0" && pin.release === "v0.10.0.0" &&
+  pin.commit === "cf1c4c4e34530d7f966ddf667f5970789634ab03", "Wrong Core release pin.");
 const expected = {
-  "MarshalTitan.SentinelCore": "4ea88693584fe1fb74e115fe57a30d613c289e87f81d1416f896ebceeb238e3e",
-  "MarshalTitan.SentinelCore.UI": "dfa73ac0676fb3d66ae04cb3f9f4f1ebb77fee6c81e50694b71125ea01edcf34"
+  "MarshalTitan.SentinelCore": "6545ff67aa470135790df6727d72333613efe4ebc836a5da8b3d62094fb08e23",
+  "MarshalTitan.SentinelCore.UI": "ca7a9550c0b0818e25d11e2735c5d99f38fda8752fb65c50e36fbdb0bbe58af8"
 };
 assert(pin.packages.length === 2, "Only Core and Core.UI are required.");
 for (const [id, hash] of Object.entries(expected)) {
   const packagePin = pin.packages.find(p => p.id === id);
   assert(packagePin?.sha256 === hash && packagePin.url ===
-    `https://github.com/MarshalTitan/SentinelCore/releases/download/v0.9.2.0/${id}.0.9.2.nupkg`,
+    `https://github.com/MarshalTitan/SentinelCore/releases/download/v0.10.0.0/${id}.0.10.0.nupkg`,
     `Wrong published package/hash: ${id}`);
-  assert(project.includes(`<PackageReference Include="${id}" Version="[0.9.2]" />`),
+  assert(project.includes(`<PackageReference Include="${id}" Version="[0.10.0]" />`),
     `Reference must pin exact published version: ${id}`);
-  assert(locked[id]?.resolved === "0.9.2" && locked[id]?.requested === "[0.9.2, 0.9.2]",
+  assert(locked[id]?.resolved === "0.10.0" && locked[id]?.requested === "[0.10.0, 0.10.0]",
     `Dependency lock must pin exact published version: ${id}`);
 }
 assert(!project.includes("SentinelCore.Dalamud") && !project.includes("<ProjectReference"),
@@ -59,7 +59,7 @@ assert(ui.includes("config.ModernWindowCollapsed ? headerHeight : ModernMinimumW
   ui.includes("Vector2.Max(new Vector2(480f, 520f), SentinelModernAppLayout.MinimumWindowSize(hasActionDock: true))") &&
   ui.includes("Layout = SentinelModernAppLayoutOptions.Compact") &&
   !/HeaderHeight\s*=|AllowStackedNavigation|CompactBreakpoint|IsCompact/.test(ui),
-  "Use Core 0.9.2's default non-stacking application layout, with a Core-audited 480x520 expanded minimum.");
+  "Use Core 0.10.0's default non-stacking application layout, with a Core-audited 480x520 expanded minimum.");
 for (const helper of ["DrawEnabledControl", "DrawExpansionControls", "DrawDistanceControls",
   "DrawRecoveryControls"]) {
   assert(ui.split(helper + "();").length >= 3, `Themes must share ${helper}`);
@@ -305,36 +305,6 @@ const reviewedLifestreamPatches = {
     [
       "    public const uint UldahAetheryteId = 9;\n    public bool IsBetweenAreas =>",
       "    public const uint UldahAetheryteId = 9;\n    public static readonly Vector3 UldahAetherytePosition = new(-144.52f, -1.36f, -169.67f);\n    public bool IsBetweenAreas =>"
-    ]
-  ],
-  "VNavmeshIpc.cs": [
-    [
-      "            stop.InvokeAction();\n            issuedMovement = false;\n        }",
-      "            stop.InvokeAction();\n        }"
-    ],
-    [
-      "    public void StopOwnedMovementSafe(string reason)\n    {\n        if (issuedMovement)\n            StopSafe(reason);\n    }\n\n    public void StopSafe(string reason = \"unspecified\", [CallerMemberName] string caller = \"unknown\")\n    {\n        try\n        {\n            if (!canStopMovement())\n                return;\n            var diagnostic",
-      "    public void StopSafe(string reason = \"unspecified\", [CallerMemberName] string caller = \"unknown\")\n    {\n        try\n        {\n            var diagnostic"
-    ],
-    [
-      "            movePath.InvokeAction(waypoints, fly);\n            issuedMovement = true;\n            return true;",
-      "            movePath.InvokeAction(waypoints, fly);\n            return true;"
-    ],
-    [
-      "        try\n        {\n            var accepted = moveTo.InvokeFunc(destination, fly);\n            issuedMovement |= accepted;\n            return accepted;\n        }",
-      "        try { return moveTo.InvokeFunc(destination, fly); }"
-    ],
-    [
-      "        try\n        {\n            var accepted = moveCloseTo.InvokeFunc(destination, fly, range);\n            issuedMovement |= accepted;\n            return accepted;\n        }",
-      "        try { return moveCloseTo.InvokeFunc(destination, fly, range); }"
-    ],
-    [
-      "    public VNavmeshIpc(IDalamudPluginInterface pi, IPluginLog log, Func<bool> canStopMovement)\n    {\n        this.log = log;\n        this.canStopMovement = canStopMovement;",
-      "    public VNavmeshIpc(IDalamudPluginInterface pi, IPluginLog log)\n    {\n        this.log = log;"
-    ],
-    [
-      "    private readonly IPluginLog log;\n    private readonly Func<bool> canStopMovement;\n    private bool issuedMovement;\n    private string lastStopDiagnostic",
-      "    private readonly IPluginLog log;\n    private string lastStopDiagnostic"
     ]
   ],
   "LifestreamIpc.cs": [
@@ -769,6 +739,23 @@ const reviewedOrdinaryPresencePatches = {
 const baseline = JSON.parse(read("docs/sentinel-modern-hunt-baseline.json"));
 for (const [path, expectedHash] of Object.entries(baseline.sha256)) {
   let source = read(path);
+  if (path === "HuntNavigation.cs") {
+    for (const hook of ["Provider.CalculateAvoid(", "Provider.Calculate(", "Provider.Follow(",
+                        "Provider.MoveClose(", "Provider.Stop()", "!canStopMovement()", "Provider.Dispose()"])
+      assert(source.includes(hook), "Missing native navigation boundary " + hook);
+    assert(!source.includes("GetIpcSubscriber"), "All movement must use Core ownership.");
+  }
+  if (path === "Plugin.cs") {
+    const constructor = "huntNavigation = new HuntNavigation(pi, pluginLog, CanStopSentinelMovement,\n            () => clientState.TerritoryType, () => objects.LocalPlayer?.Position);";
+    const tick = "        TickHuntNavigation();\n";
+    assert(source.split(constructor).length === 2 && source.split(tick).length === 2,
+        "Check MTR caller context and per-frame service.");
+    source = source.replace(constructor,"huntNavigation = new HuntNavigation(pi, pluginLog, CanStopSentinelMovement);").replace(tick,"")
+      .replace("MTR rejected the computed waypoint list", "Path.MoveTo rejected the computed waypoint list")
+      .replaceAll("huntNavigation", "vnav").replaceAll("HuntNavigation", "VNavmeshIpc");
+  }
+  if (path === "Plugin.cs" || path === "HuntProgressPolicy.cs")
+    source = source.replaceAll("MappingTheRealm", "vnavmesh");
   // Reverse only these reviewed activity controls before checking the original hunt baseline.
   if (path === "Plugin.cs") {
     for (const [hook, original] of [
@@ -984,4 +971,4 @@ for (const workflow of ["build.yml", "release.yml"]) {
     assert(content.includes(check), `${workflow} must enforce ${check}`);
   }
 }
-console.log("Sentinel Modern 2 audit passed: exact Core 0.9.2 packages, shared UI, passive history hooks, and baseline hunt sources after removing exact reviewed travel changes.");
+console.log("Sentinel Modern 2 audit passed: exact Core 0.10.0 packages, shared UI, passive history hooks, and baseline hunt sources after removing exact reviewed travel changes.");

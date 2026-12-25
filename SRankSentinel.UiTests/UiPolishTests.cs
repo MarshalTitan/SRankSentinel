@@ -72,7 +72,7 @@ internal static partial class Program
             "Optional combat dependencies made ordinary tagging unhealthy.");
         var full = normal with { BossModReason = null, RotationReason = null };
         Check(full.CombatLabel == "Full Combat Assist: READY - BossMod + Wrath Combo", "Verified handoff is not ready.");
-        Check((full with { Movement = false }).CombatLabel.Contains("vnavmesh"), "Full mode ignored normal requirements.");
+        Check((full with { Movement = false }).CombatLabel.Contains("MappingTheRealm"), "Full mode ignored normal requirements.");
         Check((full with { Alerts = false }).NormalLabel.Contains("HuntAlerts or Sonar"), "Alternative providers became mandatory together.");
         Check((full with { RotationName = "Rotation Solver Reborn", RotationReason = RotationSolverRebornIpc.Unsupported })
             .CombatLabel.Contains(RotationSolverRebornIpc.Unsupported), "Unverifiable RSR handoff was advertised as ready.");

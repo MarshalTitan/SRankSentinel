@@ -46,7 +46,7 @@ public sealed partial class Plugin
                     bool Mentions(string term)=>discardReason.Contains(term,StringComparison.OrdinalIgnoreCase);
                     NoteTrip(Mentions("instance")?"Instance issue":Mentions("mount")?"Mount issue":
                         Mentions("world visit")?"World visit issue":Mentions("teleport")?"Teleport issue":
-                        Mentions("navmesh") || Mentions("flight") || Mentions("route")?"Navigation issue":"Unknown");
+                        Mentions("MappingTheRealm") || Mentions("MTR") || Mentions("navmesh") || Mentions("flight") || Mentions("route")?"Navigation issue":"Unknown");
                 }
                 CloseTrip();
             }

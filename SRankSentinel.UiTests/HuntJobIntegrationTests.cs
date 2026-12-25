@@ -26,7 +26,7 @@ internal static partial class Program
         SetField(plugin, "objects", objects);
         SetField(plugin, "condition", conditions);
         SetField(plugin, "combat", new CombatController(null!, conditions, objects, null!));
-        SetField(plugin, "vnav", RuntimeHelpers.GetUninitializedObject(typeof(VNavmeshIpc)));
+        SetField(plugin, "huntNavigation", RuntimeHelpers.GetUninitializedObject(typeof(HuntNavigation)));
         SetField(plugin, "huntJob", new HuntJobReadiness());
         SetField(plugin, "fullAssist", new FullCombatAssist());
         SetField(plugin, "tagCycle", new TagCheckpointCycle());

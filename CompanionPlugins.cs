@@ -22,8 +22,8 @@ internal static class CompanionPlugins
 {
     internal static readonly CompanionPlugin[] All =
     [
-        new("vnavmesh", ["vnavmesh"], "Required for automatic movement",
-            "Provides navigation to the active hunt when a route is available.", Required: true),
+        new("MappingTheRealm", ["MappingTheRealm"], "Required for automatic movement · MTR 2.0+ · Puni.sh",
+            "Install MappingTheRealm 2.0+ from Puni.sh for native ground and flight navigation.", Required: true),
         new("Lifestream", ["Lifestream"], "Required for World travel",
             "Handles World travel. Hunts pause while travel is unavailable.", Required: true),
         new("HuntAlerts", ["HuntAlerts"], "S-rank alert provider",

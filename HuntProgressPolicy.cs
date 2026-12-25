@@ -277,7 +277,7 @@ internal static class HuntProgressPolicy
         float horizontalTolerance,
         float verticalTolerance)
     {
-        // vnavmesh normally completes a submitted route slightly before its final waypoint.
+        // MappingTheRealm normally completes a submitted route slightly before its final waypoint.
         // Bound that endpoint error by the horizontal envelope instead of demanding sub-yalm
         // precision, while still keeping the player near the configured preference and never
         // inside the emergency clearance.
@@ -302,7 +302,7 @@ internal static class HuntProgressPolicy
     {
         // The settle moves only outward and then returns to the already validated landing origin.
         // Emergency clearance is therefore the safety boundary; requiring near-exact preferred
-        // clearance here can suppress the facing movement after normal vnavmesh endpoint error.
+        // clearance here can suppress the facing movement after normal MappingTheRealm endpoint error.
         var protectedClearance = emergencyClearance;
         return exactMarkVisible && !tagRequired && !mountedOrFlying &&
                originClearance >= protectedClearance &&

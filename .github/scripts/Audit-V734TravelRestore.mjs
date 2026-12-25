@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 const [pluginPath, travelPath, catalogPath, vnavPath] = process.argv.slice(2);
 if (!pluginPath || !travelPath || !catalogPath || !vnavPath) {
-  throw new Error("Usage: node Audit-V734TravelRestore.mjs <Plugin.cs> <NativeTravel.cs> <HuntCatalog.cs> <VNavmeshIpc.cs>");
+  throw new Error("Usage: node Audit-V734TravelRestore.mjs <Plugin.cs> <NativeTravel.cs> <HuntCatalog.cs> <HuntNavigation.cs>");
 }
 
 const plugin = readFileSync(pluginPath, "utf8");

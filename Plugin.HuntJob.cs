@@ -79,7 +79,7 @@ public sealed partial class Plugin
             {
                 if (jobPause == null) jobPausedSince = now;
                 fullAssist.End("Combat job unavailable");
-                vnav.StopOwnedMovementSafe("combat job unavailable");
+                huntNavigation.StopOwnedMovementSafe("combat job unavailable");
                 log.Warning(ex, "{Status} state={State}", error, state);
             }
             status = jobPause = error;
@@ -150,7 +150,7 @@ public sealed partial class Plugin
         {
             jobPausedSince = now;
             fullAssist.End("Combat job not ready");
-            vnav.StopOwnedMovementSafe("combat job not ready");
+            huntNavigation.StopOwnedMovementSafe("combat job not ready");
             if (state == SentinelState.CheckNormalSPresence) normalSPresence.PauseObservation();
         }
         if (message != jobPause)

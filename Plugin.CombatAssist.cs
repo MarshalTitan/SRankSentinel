@@ -100,7 +100,7 @@ public sealed partial class Plugin
             return false;
         }
         if (!combat.TargetMark(target)) return false;
-        vnav.StopOwnedMovementSafe("handing off from confirmed tag to BossMod");
+        huntNavigation.StopOwnedMovementSafe("handing off from confirmed tag to BossMod");
         bool granted = afterRaise
             ? fullAssist.TryResume(frame, raiseAcceptanceSubmittedUtc != DateTime.MinValue, provider)
             : fullAssist.TryEnter(frame, provider);

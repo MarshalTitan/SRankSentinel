@@ -32,7 +32,7 @@ public sealed partial class Plugin
     private void StopInstanceRangeMovement()
     {
         if (instanceLocalMovement || instanceLocalPath is not null)
-            vnav.StopSafe("stopping local instance-change recovery movement");
+            huntNavigation.StopSafe("stopping local instance-change recovery movement");
         instanceLocalPath = null; // Never submit a result after menu/zoning/target loss.
         instanceLocalMovement = false;
         instancePathObjectId = 0;
@@ -111,7 +111,7 @@ public sealed partial class Plugin
             travel.InstanceSelectionIsOpen(current.Instance) && travel.InstanceTargetIsSelected(instanceAetheryte), anyMenu,
             target is not null && player is not null,
             distance <= instanceRecovery.InteractionRange,
-            condition[ConditionFlag.Mounted] || condition[ConditionFlag.InFlight], vnav.IsReadySafe()));
+            condition[ConditionFlag.Mounted] || condition[ConditionFlag.InFlight], huntNavigation.IsReadySafe()));
 
         switch (action)
         {
@@ -172,7 +172,7 @@ public sealed partial class Plugin
                 }
                 return;
             case InstanceChangeAction.WaitForMesh:
-                status = "Waiting for vnavmesh before the short ground approach to the Aetheryte";
+                status = "Waiting for MappingTheRealm before the short ground approach to the Aetheryte";
                 return;
             case InstanceChangeAction.Approach:
                 StartLocalInstanceApproach(target!, now);
@@ -202,11 +202,11 @@ public sealed partial class Plugin
             status = "Waiting briefly before rechecking local Aetheryte ground points";
             return;
         }
-        vnav.StopSafe("instance change requires a local Aetheryte approach");
+        huntNavigation.StopSafe("instance change requires a local Aetheryte approach");
         var player = PlayerPosition();
         var plan = InstanceChangeRecovery.PlanLocalApproach(
             instanceRecoveryOrigin ?? player, player, target.Position,
-            instanceRecovery.InteractionRange, vnav.PointOnFloorSafe);
+            instanceRecovery.InteractionRange, huntNavigation.PointOnFloorSafe);
         log.Information("Instance approach geometry: object={Object}, player={Player}, crystal={Crystal}, range={Range:0.0}y, candidates={Candidates}, projectionMisses={Misses}, localityRejected={Locality}, rangeRejected={RangeRejected}",
             target.ObjectId, player, target.Position, instanceRecovery.InteractionRange,
             plan.Points.Count, plan.ProjectionMisses, plan.LocalityRejections, plan.RangeRejections);
@@ -236,7 +236,7 @@ public sealed partial class Plugin
         }
         while (instanceApproachCandidates.TryDequeue(out var goal))
         {
-            instanceLocalPath = vnav.PathfindSafe(PlayerPosition(), goal, false);
+            instanceLocalPath = huntNavigation.PathfindSafe(PlayerPosition(), goal, false);
             if (instanceLocalPath is null)
                 continue;
             log.Information("Local instance Aetheryte ground path requested: object={Object}, goal={Goal}, alternatives={Alternatives}",
@@ -258,7 +258,7 @@ public sealed partial class Plugin
 
     private void PollLocalInstanceApproach(NativeTravel.InstanceAetheryteTarget target, DateTime now)
     {
-        if (!vnav.IsReadySafe())
+        if (!huntNavigation.IsReadySafe())
         {
             FailLocalInstanceApproach(now, "mesh readiness lost during local approach");
             return;
@@ -292,7 +292,7 @@ public sealed partial class Plugin
             TryNextLocalInstancePath(target, now);
             return;
         }
-        instanceLocalMovement = vnav.MovePathSafe(path, false);
+        instanceLocalMovement = huntNavigation.MovePathSafe(path, false);
         if (!instanceLocalMovement)
         {
             TryNextLocalInstancePath(target, now);

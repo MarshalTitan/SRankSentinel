@@ -71,7 +71,7 @@ public sealed partial class Plugin
 internal readonly record struct PluginModeReadiness(bool Movement, bool WorldTravel, bool Alerts,
     bool Solo, string? BossModReason, string? RotationReason, string RotationName)
 {
-    internal string? NormalReason => !Movement ? "vnavmesh navigation is not ready" :
+    internal string? NormalReason => !Movement ? "MappingTheRealm navigation is not ready" :
         !WorldTravel ? "Lifestream World travel is not ready" :
         !Alerts ? "Enable HuntAlerts or Sonar announcements" : null;
     internal string? CombatReason => NormalReason ?? (!Solo ? "Available only while solo" :

@@ -13,8 +13,7 @@ public sealed partial class Plugin
     private int playerReadyInstance = -1;
     private readonly HashSet<(string World, uint Territory)> observedSingleInstances = new();
 
-    // vnavmesh's Stop IPC is global, so even a manual skip, a kill notice or
-    // unloading Sentinel must not stop a path that Lifestream now owns.
+    // Keep the Lifestream handoff barrier in addition to MTR caller ownership.
     private bool CanStopSentinelMovement() =>
         (huntLease is null || huntLease.IsHeld) && worldTravel?.AwaitingArrival != true && lifestream.ReadReadiness() != LifestreamReadiness.Busy;
 
@@ -33,7 +32,7 @@ public sealed partial class Plugin
         {
             if (previous != provider)
             {
-                vnav.StopOwnedMovementSafe("Lifestream became unavailable");
+                huntNavigation.StopOwnedMovementSafe("Lifestream became unavailable");
                 log.Warning(LifestreamRequiredMessage);
             }
             status = LifestreamRequiredMessage;
@@ -107,7 +106,7 @@ public sealed partial class Plugin
         }
         var result = transfer.Tick(now, provider, actualWorldId, interactable, gameBusy, atHub, destination =>
         {
-            vnav.StopOwnedMovementSafe("handing World travel to Lifestream");
+            huntNavigation.StopOwnedMovementSafe("handing World travel to Lifestream");
             return lifestream.TryChangeWorld(destination);
         });
 

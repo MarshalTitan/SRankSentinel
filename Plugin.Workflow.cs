@@ -17,8 +17,24 @@ public sealed partial class Plugin
     private bool waitingForPeer;
     private bool HuntPending => current != null || state != SentinelState.Idle || pendingAlerts.Count > 0;
 
+    private string? navigationControl;
+
+    private void TickHuntNavigation()
+    {
+        huntNavigation.Provider.Tick();
+        if (navigationControl is not { } command) return;
+        navigationControl = null;
+        switch (command)
+        {
+            case "pause" when config.Enabled && HuntPending: ControlHuntWorkflow("Pause"); break;
+            case "resume" or "retry" when workflowPaused: ControlHuntWorkflow("Resume"); break;
+            case "stop" or "cancel" when HuntPending: ControlHuntWorkflow("Stop"); break;
+        }
+    }
+
     private void OpenWorkflow()
     {
+        huntNavigation.Provider.OnControl = command => navigationControl = command;
         performancePort = new(pi,"SRankSentinel",HuntOffers,
             snapshot:()=>System.Text.Json.JsonSerializer.Serialize(new { config.HistoryDays }),restore:ApplyHistory);
         framework.Update += ObserveAnalytics;
@@ -43,6 +59,7 @@ public sealed partial class Plugin
         performancePort?.Dispose();
         workflowPort?.Dispose();
         try { huntSummary?.UnregisterFunc(); } catch { }
+        huntNavigation.Dispose();
         huntLease.Dispose();
     }
 
@@ -61,7 +78,7 @@ public sealed partial class Plugin
             state == SentinelState.Idle ? "Watching for hunt reports" : state.ToString();
         return new(phase, name, step, sessionCredits, 0,
             workflowBegan is { } start ? Math.Max(0, (int)(DateTime.UtcNow - start).TotalSeconds) : 0,
-            Dependency: "Lifestream · vnavmesh",
+            Dependency: "Lifestream · MappingTheRealm",
             Error: config.Enabled && previousLifestreamReadiness == LifestreamReadiness.Unavailable ? "Lifestream unavailable" : "",
             CanStart: ready && phase == "Idle", CanResume: ready && phase == "Paused",
             CanPause: config.Enabled, CanStop: phase != "Idle");
@@ -111,12 +128,36 @@ public sealed partial class Plugin
         if (!config.Enabled || !HuntPending || !huntJobPlayer.IsLoaded || objects.LocalPlayer == null)
         {
             waitingForPeer = false;
-            if (!config.Enabled || !HuntPending || !huntJobPlayer.IsLoaded) huntLease.Release();
+            if (!config.Enabled || !HuntPending || !huntJobPlayer.IsLoaded)
+            {
+                huntNavigation.Provider.Release();
+                huntLease.Release();
+            }
             if (!HuntPending) workflowBegan = null;
             return config.Enabled && !HuntPending && huntJobPlayer.IsLoaded;
         }
+        var provider = huntNavigation.Provider;
         if (huntLease.TryAcquire())
         {
+            if (provider.Blocked || !provider.Reserve("S rank hunting"))
+            {
+                status = provider.Status;
+                huntLease.Release();
+                waitingForPeer = true;
+                return false;
+            }
+            // Keep queue and death recovery intact when a zone mesh is building.
+            // Do not launch a trip without a compatible navigation provider.
+            if ((!provider.Compatible || (provider.Busy && !provider.Owns)) &&
+                state != SentinelState.WorldVisit && worldTravel?.AwaitingArrival != true &&
+                !condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Unconscious])
+            {
+                status = "MappingTheRealm · " + provider.Status;
+                provider.Release();
+                huntLease.Release();
+                waitingForPeer = true;
+                return false;
+            }
             waitingForPeer = false;
             workflowBegan ??= DateTime.UtcNow;
             return true;

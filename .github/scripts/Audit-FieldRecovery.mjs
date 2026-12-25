@@ -12,7 +12,7 @@ const policy = readFileSync(policyPath, "utf8");
 const project = readFileSync(projectPath, "utf8");
 
 const required = [
-  [project, "<Version>0.8.3.1</Version>"],
+  [project, "<Version>0.8.4.0</Version>"],
   [plugin, "tagCycle.TryLatch"],
   [plugin, "BeginTagRequiredRecovery"],
   [plugin, "parking is suspended until the current checkpoint is confirmed"],
@@ -157,7 +157,7 @@ for (const method of ["TickChangeInstance", "TickSelectInstance", "TickWaitForIn
 }
 if (!instancePolicy.includes("MaximumFailures = 3") ||
     !instancePolicy.includes("return length <= 25f") ||
-    !instance.includes("vnav.MovePathSafe(path, false)"))
+    !instance.includes("huntNavigation.MovePathSafe(path, false)"))
   throw new Error("Local instance recovery lost its retry/path/ground bounds");
 console.log("Local instance interaction recovery audit passed.");
 
@@ -170,7 +170,7 @@ if (/WorldTravelSelect|SelectLogicalDataCenter|StepWorldVisitMenu|CloseWorldVisi
   throw new Error("Native World Visit menu parsing is still reachable.");
 if (!plugin.includes("!ClaimHunt() || !CanRunHuntTick(now)") ||
     !plugin.includes("if (!huntLease.IsHeld && !ClaimHunt()) return;") ||
-    !worldTravel.includes("vnav.StopOwnedMovementSafe(") ||
+    !worldTravel.includes("huntNavigation.StopOwnedMovementSafe(") ||
     !worldTravel.includes("CompleteWorldVisit(target.Name)") ||
     !lifestream.includes('"Lifestream.ChangeWorld"') || !lifestream.includes('"Lifestream.IsBusy"'))
   throw new Error("Required Lifestream ownership or confirmed-arrival handoff is missing.");
@@ -191,7 +191,7 @@ for (const hook of [
 ]) {
   if (!plugin.includes(hook)) throw new Error('Missing tag ground recovery boundary: ' + hook);
 }
-for (const hook of ['vnav.PathfindSafe(from, to, false)', 'vnav.MovePathSafe(path, false)',
+for (const hook of ['huntNavigation.PathfindSafe(from, to, false)', 'huntNavigation.MovePathSafe(path, false)',
   'tagCycle.CanDispatch(IsExactCheckpointMark(target)', 'CombatController.IsMarkInCombat(target)']) {
   if (!tagGround.includes(hook)) throw new Error('Unsafe tag ground navigation boundary: ' + hook);
 }

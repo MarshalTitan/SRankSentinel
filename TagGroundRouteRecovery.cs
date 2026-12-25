@@ -154,7 +154,7 @@ internal sealed class TagGroundRouteRecovery
                 if ((now - queryAt).TotalSeconds >= 5 && !queryTimeoutReported)
                 {
                     queryTimeoutReported = true;
-                    nav.Report($"candidate query timed out at {queryPoint}; waiting for vnavmesh before another query");
+                    nav.Report($"candidate query timed out at {queryPoint}; waiting for MappingTheRealm before another query");
                 }
                 return TagGroundRouteStep.Searching;
             }
@@ -170,7 +170,7 @@ internal sealed class TagGroundRouteRecovery
                 nav.Report($"candidate rejected: point={queryPoint}, reason={reason}");
         }
 
-        // A single in-flight Nav.Pathfind request avoids competing with vnavmesh's worker.
+        // A single in-flight native path query avoids competing with MappingTheRealm's worker.
         if (nav.QueryRunning)
             return TagGroundRouteStep.Searching;
         if (candidates.TryDequeue(out queryPoint))

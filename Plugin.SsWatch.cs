@@ -56,7 +56,7 @@ public sealed partial class Plugin
         EnsureSsWatchDeadline(now);
         if (!TryBuildWatchedSs(out var opportunity))
         {
-            vnav.StopSafe("invalid SS watch context");
+            huntNavigation.StopSafe("invalid SS watch context");
             ssWatchExpiryReleased = true;
             FailCurrent("SS reservation had no valid SS identity; releasing its watchdog safely");
             return true;
@@ -79,7 +79,7 @@ public sealed partial class Plugin
                 CompleteWatchedSsDeath(opportunity, "The exact SS object is visibly dead");
                 return true;
             case SsWatchDecision.Expire:
-                vnav.StopSafe("SS hard reservation deadline expired");
+                huntNavigation.StopSafe("SS hard reservation deadline expired");
                 ResetSsStagingTracking();
                 var removed = RemoveSsOpportunityDuplicates(opportunity);
                 ssWatchExpiryReleased = true;
@@ -152,7 +152,7 @@ public sealed partial class Plugin
 
     private void CompleteWatchedSsDeath(HuntAlertSnapshot opportunity, string reason)
     {
-        vnav.StopSafe("positive watched SS death");
+        huntNavigation.StopSafe("positive watched SS death");
         ResetSsStagingTracking();
         RemoveSsOpportunityDuplicates(opportunity);
         // The current identity may still be the completed normal S. Adopt the SS with the
