@@ -95,6 +95,7 @@ internal static partial class Program
             Test("contribution before or after death credits one tagged hunt, including across Clear", TestContributionOrdering);
             Test("a live, ambiguous, stale or wrong-context receipt cannot grant personal credit", TestContributionProtection);
             Test("unified populated history and stacked activity stay within bounds at multiple sizes/scales", TestPopulatedHistory);
+            Test("MTR actions refresh across missing, disabled, outdated and loaded copies in every theme", TestMovementDependency);
             Test("compact companion cards contain their status/actions at all UI scales", TestCompanionCardLayout);
             Test("empty History renders summary cards without fabricating records", TestEmptyHistoryLayout);
             Test("clearing each history is independent and preserves active credit evidence", TestHistoryClearing);

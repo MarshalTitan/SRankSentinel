@@ -59,13 +59,6 @@ public sealed partial class Plugin
             foreach (var companion in CompanionPlugins.All.Where(c => c.CombatRole is null))
             {
                 DrawCompanionCard(companion, CompanionPlugins.Find(installed, companion), alertsReady);
-                if (companion.Name == "MappingTheRealm")
-                {
-                    if (CompanionButton("MtrRepo", "Copy Puni.sh repository", 185f))
-                        ImGui.SetClipboardText(MtrNavigation.Repository);
-                    if (CompanionButton("MtrSource", "Copy MTR source", 160f))
-                        ImGui.SetClipboardText(MtrNavigation.Source);
-                }
                 ImGui.Spacing();
             }
         }
@@ -132,15 +125,14 @@ public sealed partial class Plugin
             if (!activationHints.TryGetValue(companion.Name, out reason))
                 activationHints[companion.Name] = reason = CompanionPluginActivation.UnavailableReason(plugin);
         }
+        if (companion.Name == "MappingTheRealm")
+        {
+            DrawNavigationCard(companion, plugin, reason);
+            return;
+        }
         var readiness = companion.CombatRole is not null && loaded
             ? combatCardDetails?.GetValueOrDefault(companion.Name) ?? "Checking readiness"
             : "Readiness depends on the selected mode and available IPC";
-        if (companion.Name == "MappingTheRealm" && huntNavigation?.Provider is { } provider)
-        {
-            readiness = provider.Status;
-            usable &= provider.Compatible;
-            if (loaded && !provider.Compatible) status = provider.Status;
-        }
         var requirement = companion.AlertProvider
             ? alertsReady ? "Announcement requirement met" : "One announcement provider required"
             : companion.Required ? companion.Role : needed ? "Required for Full Combat Assist" : "Optional for this setup";
@@ -168,12 +160,7 @@ public sealed partial class Plugin
         }
         else if (plugin is not null)
         {
-            action = new("Enable", reason is null && companionEnableTask is null, () =>
-            {
-                companionEnableName = companion.Name;
-                companionEnableStatus = $"Enabling {companion.Name}...";
-                companionEnableTask = Task.Run(() => CompanionPluginActivation.EnableAsync(plugin));
-            });
+            action = EnableCompanion(companion, plugin, reason);
         }
         else
         {
@@ -190,6 +177,43 @@ public sealed partial class Plugin
         SentinelStatusCard.DrawPlugin(companion.Name, companion.Name, status, usable,
             needed && companionSnapshot is not null, ControlScale, description, details, action, installer);
     }
+
+    private void DrawNavigationCard(CompanionPlugin companion, IExposedPlugin? plugin, string? reason)
+    {
+        var dependency = MtrDependency.From(plugin, companionSnapshot is not null);
+        var provider = huntNavigation?.Provider;
+        var hasProviderStatus = dependency.Current && provider is { Enabled: true } && provider.Version == dependency.Version?.ToString();
+        var description = companion.Setup;
+        if (dependency.Guidance.Length > 0) description += " " + dependency.Guidance;
+        var details = new List<string> { companion.Role };
+        if (dependency.Version is { } version) details.Add("Installed version: " + version);
+        if (dependency.Installed && !dependency.NeedsUpdate && reason is not null) details.Add(reason);
+
+        SentinelCardAction? primary = null;
+        SentinelCardAction? secondary = null;
+        if (dependency.ShowRepository)
+        {
+            primary = new("Installer", true, () => pi?.OpenPluginInstallerTo(searchText: companion.Name));
+            secondary = new(dependency.ActionLabel!, true, () => MtrDependency.CopyRepository(pi));
+        }
+        else if (dependency.Installed)
+        {
+            primary = new(dependency.ActionLabel!, true, () => MtrDependency.OpenSettings(pi));
+            if (!dependency.Loaded && !dependency.NeedsUpdate && reason is null && plugin is not null)
+                secondary = EnableCompanion(companion, plugin, reason);
+        }
+        SentinelStatusCard.DrawPlugin(companion.Name, companion.Name, hasProviderStatus ? provider!.Status : dependency.Status,
+            dependency.Current && CompanionPlugins.Usable(plugin) && (!hasProviderStatus || provider!.Compatible), companion.Required && dependency.Known,
+            ControlScale, description, details, primary, secondary);
+    }
+
+    private SentinelCardAction EnableCompanion(CompanionPlugin companion, IExposedPlugin plugin, string? reason) =>
+        new("Enable", reason is null && companionEnableTask is null, () =>
+        {
+            companionEnableName = companion.Name;
+            companionEnableStatus = $"Enabling {companion.Name}...";
+            companionEnableTask = Task.Run(() => CompanionPluginActivation.EnableAsync(plugin));
+        });
 
     private static bool CompanionButton(string id, string label, float width) =>
         SentinelModernActionDock.PrimaryButton("Companion." + id, label,

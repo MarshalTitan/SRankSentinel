@@ -5,6 +5,7 @@ using System.Text.Json;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Plugin;
 using SentinelCore.UI;
+using SentinelCore.Navigation;
 using SRankSentinel;
 
 internal static partial class Program
@@ -64,7 +65,7 @@ internal static partial class Program
         Check(CompanionPlugins.All.Where(x => x.Required).Select(x => x.Name).SequenceEqual(new[] { "MappingTheRealm", "Lifestream" }),
             "Movement and World travel must be required, while alert providers remain alternatives.");
         Check(CompanionPlugins.All[0].InternalNames.SequenceEqual(new[] { "MappingTheRealm" }) &&
-            CompanionPlugins.All[0].Setup.Contains("2.0+") &&
+            !CompanionPlugins.All[0].Setup.Contains("Install") &&
             SentinelCore.Navigation.MtrNavigation.Repository == "https://love.puni.sh/ment.json",
             "Movement must target the current Puni.sh provider only.");
         Check(CompanionPlugins.All.Where(c => c.AlertProvider).Select(c => c.Name).SequenceEqual(new[] { "HuntAlerts", "Sonar" }),
@@ -357,11 +358,46 @@ internal static partial class Program
         });
     }
 
+    private static void TestMovementDependency() => InContext(() =>
+    {
+        var exposed = DispatchProxy.Create<IExposedPlugin, ExposedPluginFixture>();
+        var fixture = (ExposedPluginFixture)exposed;
+        fixture.InternalName = "MappingTheRealm";
+        var pi = DispatchProxy.Create<IDalamudPluginInterface, RecordingPluginInterface>();
+        var inventory = (RecordingPluginInterface)pi;
+        var config = new Configuration { WindowTheme = 1, WindowPage = (int)ConfigurationPage.Plugins };
+        var plugin = CreateConsumer(config);
+        SetField(plugin, "pi", pi);
+        LoadWindowPlacement(new(780, 590));
+        var changed = typeof(Plugin).GetMethod("CompanionInventoryChanged", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        var read = typeof(Plugin).GetMethod("ObsidianPlugins", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        Check(MtrDependency.From(null, false).ActionLabel is null, "Unknown inventory offered a dependency action.");
+        foreach (var theme in ThemeSpec.BuiltIns)
+        {
+            using var preview = Appearance.Preview(theme);
+            foreach (var state in new[] { "missing", "disabled", "outdated", "loaded", "missing" })
+            {
+                inventory.InstalledPlugins = state == "missing" ? [] : [exposed];
+                fixture.IsLoaded = state is "loaded" or "outdated";
+                fixture.IsOutdated = state == "outdated";
+                changed.Invoke(plugin, [null]);
+                for (int frame = 0; frame < 3; frame++) ConsumerFrame(plugin);
+                var installed = (IExposedPlugin[])read.Invoke(plugin, null)!;
+                var decision = MtrDependency.From(CompanionPlugins.Find(installed, CompanionPlugins.All[0]));
+                Check(decision.ShowRepository == (state == "missing") &&
+                    decision.ActionLabel == (state == "missing" ? "Copy Puni.sh repository" : "Open Settings") &&
+                    decision.Current == (state == "loaded") && decision.NeedsUpdate == (state == "outdated"),
+                    $"Stale MTR action or status for {theme.Name}/{state}");
+                Check(ImGui.GetDrawData().TotalVtxCount > 0 && !ObsidianStyle.Active, $"Theme failed for {theme.Name}/{state}");
+            }
+        }
+    });
+
     private static unsafe void TestCompanionCardLayout()
     {
         foreach (var scale in new[] { 1f, 1.5f, 2f })
         foreach (var size in new[] { new Vector2(480, 520), new Vector2(620, 520) })
-        foreach (var state in new[] { "missing", "disabled", "loaded" }) InContext(() =>
+        foreach (var state in new[] { "missing", "disabled", "outdated", "loaded" }) InContext(() =>
         {
             ImGui.GetIO().FontGlobalScale = scale;
             var pi = DispatchProxy.Create<IDalamudPluginInterface, RecordingPluginInterface>();
@@ -370,7 +406,8 @@ internal static partial class Program
                 var exposed = DispatchProxy.Create<IExposedPlugin, ExposedPluginFixture>();
                 var fixture = (ExposedPluginFixture)exposed;
                 fixture.InternalName = companion.InternalNames[0];
-                fixture.IsLoaded = state == "loaded";
+                fixture.IsLoaded = state is "loaded" or "outdated";
+                fixture.IsOutdated = state == "outdated";
                 fixture.HasConfigUi = true;
                 return exposed;
             }).ToArray();
@@ -709,7 +746,7 @@ public class ExposedPluginFixture : DispatchProxy
     {
         "get_InternalName" => InternalName,
         "get_Name" => InternalName,
-        "get_Version" => new Version(1, 0, 0, 0),
+        "get_Version" => InternalName == "MappingTheRealm" ? new Version(2, 0, 0, 0) : new Version(1, 0, 0, 0),
         "get_IsLoaded" => IsLoaded,
         "get_IsOutdated" => IsOutdated,
         "get_HasConfigUi" => HasConfigUi,

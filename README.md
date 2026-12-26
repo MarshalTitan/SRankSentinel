@@ -2,9 +2,9 @@
 
 S Rank Sentinel is a standalone Dalamud S-rank orchestrator. HuntAlerts and Sonar supply S-rank reports and map coordinates, while Sentinel owns the complete hunt lifecycle.
 
-## Navigation update in 0.8.4.0
+## Navigation in 0.8.4.1
 
-Add `https://love.puni.sh/ment.json` to Dalamud custom repositories and enable [MappingTheRealm (MTR) 2.0+](https://github.com/PunishXIV/MappingTheRealm). **Plugins** shows compatibility and mesh readiness and can copy the repository. Hunting uses MTR’s native IPC. Keep Lifestream enabled for World Visit. Review its independent requirements and any other add-ons before removing a navigation plugin.
+Add `https://love.puni.sh/ment.json` to Dalamud custom repositories and enable [MappingTheRealm (MTR) 2.0+](https://github.com/PunishXIV/MappingTheRealm). **Plugins** shows compatibility and mesh readiness. It offers the repository only when MappingTheRealm is missing. Use **Open Settings** to configure the installed plugin or manage it in Dalamud. Hunting uses MTR’s native IPC. Keep Lifestream enabled for World Visit. Review its independent requirements and any other add-ons before removing a navigation plugin.
 
 Core coordinates the active hunt with other Sentinel movement. Hub pause retains the queue. Stop ends the workflow without a return teleport. Protected parking and retreat still require validated exclusion paths, ground connectivity and the configured clearance. Wait for mesh loading before retrying a route. Please supervise the first flights, landings, layered terrain and World Visit after updating.
 

@@ -130,7 +130,7 @@ jobs:
             Write-Host "Revalidating the existing immutable release for this exact source."
           }
           else {
-            gh release create $tag $asset --repo '${{ github.repository }}' --target '${{ github.sha }}' --title "S Rank Sentinel ${{ steps.version.outputs.value }}" --notes "Enable MappingTheRealm 2.0+ from Puni.sh for native hunt navigation. The Plugins page shows readiness and copies the repository. Lifestream still handles World Visit. Review landings and protected approaches during supervised runs." --prerelease
+            gh release create $tag $asset --repo '${{ github.repository }}' --target '${{ github.sha }}' --title "S Rank Sentinel ${{ steps.version.outputs.value }}" --notes "Plugins now offers the Puni.sh repository only when MappingTheRealm is missing. Installed copies show Open Settings, readiness and any enable or update guidance. Hunt navigation is unchanged." --prerelease
             if ($LASTEXITCODE -ne 0) { throw "Failed to create $tag." }
           }
 
