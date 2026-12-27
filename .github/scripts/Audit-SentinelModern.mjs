@@ -7,21 +7,21 @@ const assert = (condition, message) => { if (!condition) throw new Error(message
 const project = read("SRankSentinel.csproj");
 const pin = JSON.parse(read("sentinelcore-packages.json"));
 const locked = JSON.parse(read("packages.lock.json")).dependencies["net10.0-windows7.0"];
-assert(pin.version === "0.10.0.1" && pin.release === "v0.10.0.1" &&
-  pin.commit === "c56c39c82b9934ae983ec82c8bcc7084f031da73", "Wrong Core release pin.");
+assert(pin.version === "0.11.0.1" && pin.release === "v0.11.0.1" &&
+  pin.commit === "f3fb773594b7fc285ab0138f5239d8daa5992f3b", "Wrong Core release pin.");
 const expected = {
-  "MarshalTitan.SentinelCore": "183715d987bbe7aa4c628c41693faf4ce43be50d26a84b5aba01145f40170506",
-  "MarshalTitan.SentinelCore.UI": "d30e38a0145c6effe7fd73713600ed027a16f3eefa3fd2dbbe0f67355217936d"
+  "MarshalTitan.SentinelCore": "cc0d93631484967e95d681c29dd6b1d573f39f2e290a5ab6b647ad6aa935005a",
+  "MarshalTitan.SentinelCore.UI": "497029ddbfb40466f400dae10feb8dd9f7eee17546b629d66c6b2f089f72b706"
 };
 assert(pin.packages.length === 2, "Only Core and Core.UI are required.");
 for (const [id, hash] of Object.entries(expected)) {
   const packagePin = pin.packages.find(p => p.id === id);
   assert(packagePin?.sha256 === hash && packagePin.url ===
-    `https://github.com/MarshalTitan/SentinelCore/releases/download/v0.10.0.1/${id}.0.10.0.1.nupkg`,
+    `https://github.com/MarshalTitan/SentinelCore/releases/download/v0.11.0.1/${id}.0.11.0.1.nupkg`,
     `Wrong published package/hash: ${id}`);
-  assert(project.includes(`<PackageReference Include="${id}" Version="[0.10.0.1]" />`),
+  assert(project.includes(`<PackageReference Include="${id}" Version="[0.11.0.1]" />`),
     `Reference must pin exact published version: ${id}`);
-  assert(locked[id]?.resolved === "0.10.0.1" && locked[id]?.requested === "[0.10.0.1, 0.10.0.1]",
+  assert(locked[id]?.resolved === "0.11.0.1" && locked[id]?.requested === "[0.11.0.1, 0.11.0.1]",
     `Dependency lock must pin exact published version: ${id}`);
 }
 assert(!project.includes("SentinelCore.Dalamud") && !project.includes("<ProjectReference"),
@@ -59,7 +59,7 @@ assert(ui.includes("config.ModernWindowCollapsed ? headerHeight : ModernMinimumW
   ui.includes("Vector2.Max(new Vector2(480f, 520f), SentinelModernAppLayout.MinimumWindowSize(hasActionDock: true))") &&
   ui.includes("Layout = SentinelModernAppLayoutOptions.Compact") &&
   !/HeaderHeight\s*=|AllowStackedNavigation|CompactBreakpoint|IsCompact/.test(ui),
-  "Use Core 0.10.0.1's default non-stacking application layout, with a Core-audited 480x520 expanded minimum.");
+  "Use Core 0.11.0.1's default non-stacking application layout, with a Core-audited 480x520 expanded minimum.");
 for (const helper of ["DrawEnabledControl", "DrawExpansionControls", "DrawDistanceControls",
   "DrawRecoveryControls"]) {
   assert(ui.split(helper + "();").length >= 3, `Themes must share ${helper}`);
@@ -971,4 +971,4 @@ for (const workflow of ["build.yml", "release.yml"]) {
     assert(content.includes(check), `${workflow} must enforce ${check}`);
   }
 }
-console.log("Sentinel Modern 2 audit passed: exact Core 0.10.0.1 packages, shared UI, passive history hooks, and baseline hunt sources after removing exact reviewed travel changes.");
+console.log("Sentinel Modern 2 audit passed: exact Core 0.11.0.1 packages, shared UI, passive history hooks, and baseline hunt sources after removing exact reviewed travel changes.");
