@@ -2,6 +2,34 @@ using SRankSentinel;
 
 (string Name, Action Run)[] tests =
 [
+    ("Immediate takeoff preserves retry gates and action locks", () =>
+    {
+        if (!HuntTravelReady.CanTakeoff(true,true,false,false,0,false) ||
+            HuntTravelReady.CanTakeoff(false,true,false,false,0,false) ||
+            HuntTravelReady.CanTakeoff(true,false,false,false,0,true) ||
+            HuntTravelReady.CanTakeoff(true,true,true,false,0,true) ||
+            HuntTravelReady.CanTakeoff(true,true,false,true,0,true) ||
+            HuntTravelReady.CanTakeoff(true,true,false,false,1,false) ||
+            !HuntTravelReady.CanTakeoff(true,true,false,false,1,true))
+            throw new Exception("Takeoff acknowledgement");
+    }),
+    ("Ground confirmation only releases the matching dismount timer", () =>
+    {
+        var t=DateTime.UnixEpoch;
+        if (!HuntTravelReady.CanClearDismount(true,t,t,false,false,false) ||
+            HuntTravelReady.CanClearDismount(true,t,t,true,false,false) ||
+            HuntTravelReady.CanClearDismount(true,t,t,false,true,false) ||
+            HuntTravelReady.CanClearDismount(false,t,t,false,false,false) ||
+            HuntTravelReady.CanClearDismount(true,t,t,false,false,true) ||
+            HuntTravelReady.CanClearDismount(true,t.AddSeconds(1),t,false,false,false))
+            throw new Exception("Dismount acknowledgement");
+    }),
+    ("Tag recovery rejects an inaccessible cave roof", () =>
+    {
+        if (!HuntTravelReady.LandingElevation(24,10,9) || HuntTravelReady.LandingElevation(24,10,21) ||
+            HuntTravelReady.LandingElevation(10,10,14) || HuntTravelReady.LandingElevation(10,10,float.NaN))
+            throw new Exception("Landing elevation");
+    }),
     ("Hunt rates exclude unresolved trips and load gaps", () =>
     {
         var t = new HuntLeg();

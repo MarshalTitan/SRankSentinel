@@ -100,4 +100,66 @@ public sealed partial class Plugin
             current?.CreatureName ?? "active hunt", preference, requestedMount, request.Accepted, diagnostic);
         return request.Accepted;
     }
+
+    private DateTime dismountDelay;
+
+    private int HuntObservationInterval()
+    {
+        var preferences = huntNavigation.Provider.Optimization;
+        return preferences.Enabled && preferences.AdaptiveUpdates && current != null &&
+            (state is SentinelState.Landing or SentinelState.TagApproach or SentinelState.WaitForTerritory ||
+             longApproachFlightStartupUtc != DateTime.MinValue && !longApproachFlightConfirmedLogged && !longApproachGroundFallbackLogged)
+                ? 140 : 250;
+    }
+
+    private unsafe bool ChangingMount(bool takingOff = false)
+    {
+        var manager = ActionManager.Instance();
+        return manager == null || manager->AnimationLock > 0 || manager->ActionQueued ||
+            MountSummonInProgress() || condition[ConditionFlag.MountOrOrnamentTransition] ||
+            !takingOff && (condition[ConditionFlag.Jumping] || condition[ConditionFlag.Jumping61]) ||
+            objects.LocalPlayer is not { IsCasting: false };
+    }
+
+    private bool TakeoffReady(DateTime now, bool mounted, bool airborne)
+    {
+        var preferences = huntNavigation.Provider.Optimization;
+        return HuntTravelReady.CanTakeoff(preferences.Enabled && preferences.ImmediateTakeoff,
+            mounted, airborne, ChangingMount(takingOff: true), longApproachTakeoffRequests, now >= nextLongApproachFlightActionUtc);
+    }
+
+    private void RequestHuntDismount(DateTime now, int seconds)
+    {
+        if (ChangingMount()) return;
+        var accepted = UseGeneralAction(23);
+        nextActionUtc = now.AddSeconds(seconds);
+        dismountDelay = accepted ? nextActionUtc : DateTime.MinValue;
+    }
+
+    private bool ReadyAfterDismount(DateTime now)
+    {
+        if (dismountDelay == DateTime.MinValue || nextActionUtc != dismountDelay) return true;
+        var preferences = huntNavigation.Provider.Optimization;
+        bool mounted = condition[ConditionFlag.Mounted];
+        bool airborne = condition[ConditionFlag.InFlight];
+        if (!mounted && !airborne && ChangingMount()) return false;
+        if (HuntTravelReady.CanClearDismount(preferences.Enabled && preferences.FastDismount,
+            nextActionUtc, dismountDelay, mounted, airborne, false))
+        {
+            nextActionUtc = now;
+            dismountDelay = DateTime.MinValue;
+        }
+        return true;
+    }
+
+    private System.Numerics.Vector3? LandingRecoveryFloor(System.Numerics.Vector3 sample, System.Numerics.Vector3 target)
+    {
+        var preferences = huntNavigation.Provider.Optimization;
+        if (!preferences.Enabled || !preferences.OptimizedLanding)
+            return huntNavigation.PointOnFloorSafe(sample with { Y = 1024f }, 12f);
+        // Probe the mark's level first to avoid the roof of a cave.
+        var floor = huntNavigation.PointOnFloorSafe(sample with { Y = Math.Min(sample.Y + 2, target.Y + 7) }, 4f);
+        return floor is { } point && HuntTravelReady.LandingElevation(sample.Y, target.Y, point.Y) &&
+            huntNavigation.Provider.Landable(point) != false ? point : null;
+    }
 }

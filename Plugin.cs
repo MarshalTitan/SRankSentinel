@@ -1779,7 +1779,7 @@ public sealed partial class Plugin : IDalamudPlugin
         var now = DateTime.UtcNow;
         TickHuntNavigation();
         CheckAssistFrame(now);
-        if ((now - lastTickUtc).TotalMilliseconds < 250)
+        if ((now - lastTickUtc).TotalMilliseconds < HuntObservationInterval())
             return;
         lastTickUtc = now;
 
@@ -3143,10 +3143,13 @@ public sealed partial class Plugin : IDalamudPlugin
             nextActionUtc = now.AddSeconds(5);
             return;
         }
-        if (now < nextActionUtc || travel.IsBusy)
+        if (travel.IsBusy || !ReadyAfterDismount(now) || now < nextActionUtc)
             return;
         if (condition[ConditionFlag.Mounted])
-            UseGeneralAction(23);
+        {
+            RequestHuntDismount(now, 3);
+            return;
+        }
         else if (travel.Teleport(territoryAetheryteId))
         {
             SetState(SentinelState.WaitForTerritory, $"Teleporting normally toward {current.CreatureName}");
@@ -4398,7 +4401,7 @@ public sealed partial class Plugin : IDalamudPlugin
 
     private void TickLanding(DateTime now)
     {
-        if (now < nextActionUtc)
+        if (!ReadyAfterDismount(now) || now < nextActionUtc)
             return;
         mark = FindMark();
         if (mark is null)
@@ -4441,8 +4444,7 @@ public sealed partial class Plugin : IDalamudPlugin
                     "Landing was obstructed and no alternate remains; keeping the hunt active and resampling");
                 return;
             }
-            UseGeneralAction(23);
-            nextActionUtc = now.AddSeconds(1);
+            RequestHuntDismount(now, 1);
             return;
         }
         ResetParkingRecoveryTracking();
@@ -5054,6 +5056,7 @@ public sealed partial class Plugin : IDalamudPlugin
             TickTagLandingAndDismount(mark, now);
             return;
         }
+        if (!ReadyAfterDismount(now)) return;
 
         if (!tagCycle.CanDispatch(IsExactCheckpointMark(mark), !mark.IsDead && mark.CurrentHp > 0,
                 CombatController.IsMarkInCombat(mark), CombatController.HpPercent(mark), ActiveDistanceProfile.EngageHpPercent))
@@ -7167,8 +7170,7 @@ public sealed partial class Plugin : IDalamudPlugin
             huntNavigation.StopSafe("dismounting on the ground for tag recovery");
             if (now >= nextActionUtc)
             {
-                UseGeneralAction(23);
-                nextActionUtc = now.AddSeconds(1);
+                RequestHuntDismount(now, 1);
             }
             status = $"Tag required: dismounting on safe ground before targeting {target.Name.TextValue}";
             return;
@@ -7212,8 +7214,7 @@ public sealed partial class Plugin : IDalamudPlugin
         huntNavigation.StopSafe("requesting normal landing for required tag");
         if (now >= nextActionUtc)
         {
-            UseGeneralAction(23);
-            nextActionUtc = now.AddSeconds(1);
+            RequestHuntDismount(now, 1);
         }
         status = $"Tag required: landing before the one ranged tag on {target.Name.TextValue}; remounting is suppressed";
     }
@@ -7234,8 +7235,7 @@ public sealed partial class Plugin : IDalamudPlugin
                  })
         {
             var sample = player + away * outward + tangent * lateral;
-            sample.Y = 1024f;
-            var floor = huntNavigation.PointOnFloorSafe(sample, 12f);
+            var floor = LandingRecoveryFloor(sample, target.Position);
             if (floor is null ||
                 ClearanceAtPoint(floor.Value, target) < ActiveDistanceProfile.EmergencyDistance ||
                 !ProtectedSegmentIsSafe(player, floor.Value, target.Position,
@@ -7866,7 +7866,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 return false;
 
             case LongApproachStartupAction.RequestTakeoff:
-                if (now < nextLongApproachFlightActionUtc)
+                if (!TakeoffReady(now, mounted, inFlight))
                     return false;
 
                 var takeoffSubmitted = UseGeneralAction(2);

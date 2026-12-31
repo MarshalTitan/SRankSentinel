@@ -36,3 +36,19 @@ internal sealed class MountChoices
         return explicitlySaved ? new(preference, $"Mount #{preference} unavailable · using Mount Roulette") : MountOption.Roulette;
     }
 }
+
+internal static class HuntTravelReady
+{
+    internal static bool CanTakeoff(bool enabled, bool mounted, bool airborne, bool transitioning,
+        int attempts, bool due)
+        => mounted && !airborne && !transitioning && (due || enabled && attempts == 0);
+
+    internal static bool CanClearDismount(bool enabled, DateTime actionDelay, DateTime dismountDelay,
+        bool mounted, bool airborne, bool transitioning)
+        => enabled && dismountDelay != DateTime.MinValue && actionDelay == dismountDelay &&
+           !mounted && !airborne && !transitioning;
+
+    internal static bool LandingElevation(float player, float mark, float floor)
+        => float.IsFinite(player) && float.IsFinite(mark) && float.IsFinite(floor) &&
+            floor <= player + 2 && MathF.Abs(floor - mark) <= 7f;
+}

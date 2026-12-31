@@ -7,21 +7,21 @@ const assert = (condition, message) => { if (!condition) throw new Error(message
 const project = read("SRankSentinel.csproj");
 const pin = JSON.parse(read("sentinelcore-packages.json"));
 const locked = JSON.parse(read("packages.lock.json")).dependencies["net10.0-windows7.0"];
-assert(pin.version === "0.11.0.1" && pin.release === "v0.11.0.1" &&
-  pin.commit === "f3fb773594b7fc285ab0138f5239d8daa5992f3b", "Wrong Core release pin.");
+assert(pin.version === "0.13.0.1" && pin.release === "v0.13.0.1" &&
+  pin.commit === "60f3102b31ceb96c6e4a82c0aa9e588e7d86d800", "Wrong Core release pin.");
 const expected = {
-  "MarshalTitan.SentinelCore": "cc0d93631484967e95d681c29dd6b1d573f39f2e290a5ab6b647ad6aa935005a",
-  "MarshalTitan.SentinelCore.UI": "497029ddbfb40466f400dae10feb8dd9f7eee17546b629d66c6b2f089f72b706"
+  "MarshalTitan.SentinelCore": "14c4ec5a58723c12fbd42d5a6f861fc111713692a0ca2602f1bc79c1998d26d3",
+  "MarshalTitan.SentinelCore.UI": "d825667b1de8ea3339cfdde3973d0aea14df69dfaa2587b5ca5e2419e64c17aa"
 };
 assert(pin.packages.length === 2, "Only Core and Core.UI are required.");
 for (const [id, hash] of Object.entries(expected)) {
   const packagePin = pin.packages.find(p => p.id === id);
   assert(packagePin?.sha256 === hash && packagePin.url ===
-    `https://github.com/MarshalTitan/SentinelCore/releases/download/v0.11.0.1/${id}.0.11.0.1.nupkg`,
+    `https://github.com/MarshalTitan/SentinelCore/releases/download/v0.13.0.1/${id}.0.13.0.1.nupkg`,
     `Wrong published package/hash: ${id}`);
-  assert(project.includes(`<PackageReference Include="${id}" Version="[0.11.0.1]" />`),
+  assert(project.includes(`<PackageReference Include="${id}" Version="[0.13.0.1]" />`),
     `Reference must pin exact published version: ${id}`);
-  assert(locked[id]?.resolved === "0.11.0.1" && locked[id]?.requested === "[0.11.0.1, 0.11.0.1]",
+  assert(locked[id]?.resolved === "0.13.0.1" && locked[id]?.requested === "[0.13.0.1, 0.13.0.1]",
     `Dependency lock must pin exact published version: ${id}`);
 }
 assert(!project.includes("SentinelCore.Dalamud") && !project.includes("<ProjectReference"),
@@ -59,7 +59,7 @@ assert(ui.includes("config.ModernWindowCollapsed ? headerHeight : ModernMinimumW
   ui.includes("Vector2.Max(new Vector2(480f, 520f), SentinelModernAppLayout.MinimumWindowSize(hasActionDock: true))") &&
   ui.includes("Layout = SentinelModernAppLayoutOptions.Compact") &&
   !/HeaderHeight\s*=|AllowStackedNavigation|CompactBreakpoint|IsCompact/.test(ui),
-  "Use Core 0.11.0.1's default non-stacking application layout, with a Core-audited 480x520 expanded minimum.");
+  "Use Core 0.13.0.1's default non-stacking application layout, with a Core-audited 480x520 expanded minimum.");
 for (const helper of ["DrawEnabledControl", "DrawExpansionControls", "DrawDistanceControls",
   "DrawRecoveryControls"]) {
   assert(ui.split(helper + "();").length >= 3, `Themes must share ${helper}`);
@@ -739,6 +739,51 @@ const reviewedOrdinaryPresencePatches = {
 const baseline = JSON.parse(read("docs/sentinel-modern-hunt-baseline.json"));
 for (const [path, expectedHash] of Object.entries(baseline.sha256)) {
   let source = read(path);
+  // Reverse only the explicit movement acknowledgement hooks before
+  // validating the original hunt contract. Do not loosen the baseline.
+  if (path === "Plugin.cs") {
+    for (const [change, prior] of [
+  [
+    "        if ((now - lastTickUtc).TotalMilliseconds < HuntObservationInterval())",
+    "        if ((now - lastTickUtc).TotalMilliseconds < 250)"
+  ],
+  [
+    "            case LongApproachStartupAction.RequestTakeoff:\n                if (!TakeoffReady(now, mounted, inFlight))",
+    "            case LongApproachStartupAction.RequestTakeoff:\n                if (now < nextLongApproachFlightActionUtc)"
+  ],
+  [
+    "        if (travel.IsBusy || !ReadyAfterDismount(now) || now < nextActionUtc)\n            return;\n        if (condition[ConditionFlag.Mounted])\n        {\n            RequestHuntDismount(now, 3);\n            return;\n        }\n        else if (travel.Teleport(territoryAetheryteId))",
+    "        if (now < nextActionUtc || travel.IsBusy)\n            return;\n        if (condition[ConditionFlag.Mounted])\n            UseGeneralAction(23);\n        else if (travel.Teleport(territoryAetheryteId))"
+  ],
+  [
+    "    private void TickLanding(DateTime now)\n    {\n        if (!ReadyAfterDismount(now) || now < nextActionUtc)",
+    "    private void TickLanding(DateTime now)\n    {\n        if (now < nextActionUtc)"
+  ],
+  [
+    "            RequestHuntDismount(now, 1);\n            return;\n        }\n        ResetParkingRecoveryTracking();",
+    "            UseGeneralAction(23);\n            nextActionUtc = now.AddSeconds(1);\n            return;\n        }\n        ResetParkingRecoveryTracking();"
+  ],
+  [
+    "            TickTagLandingAndDismount(mark, now);\n            return;\n        }\n        if (!ReadyAfterDismount(now)) return;\n",
+    "            TickTagLandingAndDismount(mark, now);\n            return;\n        }\n"
+  ],
+  [
+    "                RequestHuntDismount(now, 1);\n            }\n            status = $\"Tag required: dismounting",
+    "                UseGeneralAction(23);\n                nextActionUtc = now.AddSeconds(1);\n            }\n            status = $\"Tag required: dismounting"
+  ],
+  [
+    "            RequestHuntDismount(now, 1);\n        }\n        status = $\"Tag required: landing",
+    "            UseGeneralAction(23);\n            nextActionUtc = now.AddSeconds(1);\n        }\n        status = $\"Tag required: landing"
+  ],
+  [
+    "            var sample = player + away * outward + tangent * lateral;\n            var floor = LandingRecoveryFloor(sample, target.Position);\n            if (floor is null ||",
+    "            var sample = player + away * outward + tangent * lateral;\n            sample.Y = 1024f;\n            var floor = huntNavigation.PointOnFloorSafe(sample, 12f);\n            if (floor is null ||"
+  ]
+]) {
+      assert(source.split(change).length === 2, "Missing or duplicated movement acknowledgement hook");
+      source=source.replace(change,()=>prior);
+    }
+  }
   if (path === "HuntNavigation.cs") {
     for (const hook of ["Provider.CalculateAvoid(", "Provider.Calculate(", "Provider.Follow(",
                         "Provider.MoveClose(", "Provider.Stop()", "!canStopMovement()", "Provider.Dispose()"])
@@ -971,4 +1016,4 @@ for (const workflow of ["build.yml", "release.yml"]) {
     assert(content.includes(check), `${workflow} must enforce ${check}`);
   }
 }
-console.log("Sentinel Modern 2 audit passed: exact Core 0.11.0.1 packages, shared UI, passive history hooks, and baseline hunt sources after removing exact reviewed travel changes.");
+console.log("Sentinel Modern 2 audit passed: exact Core 0.13.0.1 packages, shared UI, passive history hooks, and baseline hunt sources after removing exact reviewed travel changes.");
