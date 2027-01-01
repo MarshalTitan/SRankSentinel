@@ -1,7 +1,7 @@
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
   <PropertyGroup>
-    <Version>0.8.4.3</Version>
-    <PackageReleaseNotes>Plugins now offers the Puni.sh repository only when MappingTheRealm is missing. Installed copies show Open Settings, readiness and any enable or update guidance. Hunt navigation is unchanged.</PackageReleaseNotes>
+    <Version>0.8.4.4</Version>
+    <PackageReleaseNotes>Blocked ground approaches to reported coordinates can try a detour within the existing hunt deadline. Flight checks and protected parking, tag and retreat routes are preserved.</PackageReleaseNotes>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -21,8 +21,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="MarshalTitan.SentinelCore" Version="[0.13.0.1]" />
-    <PackageReference Include="MarshalTitan.SentinelCore.UI" Version="[0.13.0.1]" />
+    <PackageReference Include="MarshalTitan.SentinelCore" Version="[0.13.0.5]" />
+    <PackageReference Include="MarshalTitan.SentinelCore.UI" Version="[0.13.0.5]" />
     <InternalsVisibleTo Include="SRankSentinel.UiTests" />
   </ItemGroup>
 

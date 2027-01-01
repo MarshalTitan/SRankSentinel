@@ -3563,7 +3563,7 @@ public sealed partial class Plugin : IDalamudPlugin
             return;
         if (TrySwitchToVisibleMarkDuringApproach(now))
             return;
-        if (!huntNavigation.IsReadySafe())
+        if (!huntNavigation.IsReadySafe() && !huntNavigation.Provider.RecoveringObstacle)
         {
             huntNavigation.StopSafe("mesh readiness was lost during explicit approach path lifecycle");
             ResetApproachRouteTracking(clearProjectionCandidates: false);
@@ -3610,6 +3610,14 @@ public sealed partial class Plugin : IDalamudPlugin
             ResetApproachRouteTracking(clearProjectionCandidates: false);
             SetState(SentinelState.LocateMark,
                 $"Reached {current.CreatureName}'s reported area; beginning positive entity resolution");
+            return;
+        }
+
+        if (huntNavigation.Provider.RecoveringObstacle)
+        {
+            // Keep mark discovery and the overall recovery deadline above active.
+            approachLastProgressUtc = now;
+            status = $"Routing around an obstacle on the approach to {current.CreatureName}";
             return;
         }
 
@@ -3678,7 +3686,7 @@ public sealed partial class Plugin : IDalamudPlugin
                     "First path point for {Mark} is {Gap:0.0}y from the current navmesh position; route will be observed during the movement-start grace period",
                     current.CreatureName, firstGap);
 
-            if (!huntNavigation.MovePathSafe(path, approachRouteUsesFlight))
+            if (!huntNavigation.MoveReportApproachSafe(path, approachRouteUsesFlight))
             {
                 HandleStoppedApproachRoute(now, "MTR rejected the computed waypoint list");
                 return;

@@ -68,6 +68,12 @@ internal sealed class HuntNavigation : IDisposable
 
     public bool MovePathSafe(List<Vector3> waypoints, bool fly) =>
         waypoints.Count != 0 && IsReadySafe() && Provider.Follow(waypoints, fly);
+    // Only the ordinary report-coordinate leg may change intermediate points.
+    // Ground is selected only when this loaded territory denies flight.
+    public bool MoveReportApproachSafe(List<Vector3> path, bool fly) =>
+        fly ? MovePathSafe(path, true)
+            : path.Count != 0 && IsReadySafe() && Provider.FollowRecoverable(path, false, allowFlight: false);
+
     public bool IsPathRunningSafe() => Provider is { Owns: true };
     public bool IsPathfindInProgressSafe() => Provider is { Owns: true, IsPathfinding: true };
     public bool IsNavPathfindInProgressSafe() => query is { IsCompleted: false } || IsPathfindInProgressSafe();

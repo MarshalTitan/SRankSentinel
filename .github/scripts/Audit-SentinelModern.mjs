@@ -7,21 +7,21 @@ const assert = (condition, message) => { if (!condition) throw new Error(message
 const project = read("SRankSentinel.csproj");
 const pin = JSON.parse(read("sentinelcore-packages.json"));
 const locked = JSON.parse(read("packages.lock.json")).dependencies["net10.0-windows7.0"];
-assert(pin.version === "0.13.0.1" && pin.release === "v0.13.0.1" &&
-  pin.commit === "60f3102b31ceb96c6e4a82c0aa9e588e7d86d800", "Wrong Core release pin.");
+assert(pin.version === "0.13.0.5" && pin.release === "v0.13.0.5" &&
+  pin.commit === "909a92834812e8daa39aea9d6e51161ea3817f03", "Wrong Core release pin.");
 const expected = {
-  "MarshalTitan.SentinelCore": "14c4ec5a58723c12fbd42d5a6f861fc111713692a0ca2602f1bc79c1998d26d3",
-  "MarshalTitan.SentinelCore.UI": "d825667b1de8ea3339cfdde3973d0aea14df69dfaa2587b5ca5e2419e64c17aa"
+  "MarshalTitan.SentinelCore": "5a8ca9f3b140c4fabdd6d21f58b9d1219eac783db111a28dca621b07c819f202",
+  "MarshalTitan.SentinelCore.UI": "d825273280dc75333c6449898d4d253ed0037faf30ab4fcdb8d73491046d89ef"
 };
 assert(pin.packages.length === 2, "Only Core and Core.UI are required.");
 for (const [id, hash] of Object.entries(expected)) {
   const packagePin = pin.packages.find(p => p.id === id);
   assert(packagePin?.sha256 === hash && packagePin.url ===
-    `https://github.com/MarshalTitan/SentinelCore/releases/download/v0.13.0.1/${id}.0.13.0.1.nupkg`,
+    `https://github.com/MarshalTitan/SentinelCore/releases/download/v0.13.0.5/${id}.0.13.0.5.nupkg`,
     `Wrong published package/hash: ${id}`);
-  assert(project.includes(`<PackageReference Include="${id}" Version="[0.13.0.1]" />`),
+  assert(project.includes(`<PackageReference Include="${id}" Version="[0.13.0.5]" />`),
     `Reference must pin exact published version: ${id}`);
-  assert(locked[id]?.resolved === "0.13.0.1" && locked[id]?.requested === "[0.13.0.1, 0.13.0.1]",
+  assert(locked[id]?.resolved === "0.13.0.5" && locked[id]?.requested === "[0.13.0.5, 0.13.0.5]",
     `Dependency lock must pin exact published version: ${id}`);
 }
 assert(!project.includes("SentinelCore.Dalamud") && !project.includes("<ProjectReference"),
@@ -59,7 +59,7 @@ assert(ui.includes("config.ModernWindowCollapsed ? headerHeight : ModernMinimumW
   ui.includes("Vector2.Max(new Vector2(480f, 520f), SentinelModernAppLayout.MinimumWindowSize(hasActionDock: true))") &&
   ui.includes("Layout = SentinelModernAppLayoutOptions.Compact") &&
   !/HeaderHeight\s*=|AllowStackedNavigation|CompactBreakpoint|IsCompact/.test(ui),
-  "Use Core 0.13.0.1's default non-stacking application layout, with a Core-audited 480x520 expanded minimum.");
+  "Use Core 0.13.0.5's default non-stacking application layout, with a Core-audited 480x520 expanded minimum.");
 for (const helper of ["DrawEnabledControl", "DrawExpansionControls", "DrawDistanceControls",
   "DrawRecoveryControls"]) {
   assert(ui.split(helper + "();").length >= 3, `Themes must share ${helper}`);
@@ -739,6 +739,30 @@ const reviewedOrdinaryPresencePatches = {
 const baseline = JSON.parse(read("docs/sentinel-modern-hunt-baseline.json"));
 for (const [path, expectedHash] of Object.entries(baseline.sha256)) {
   let source = read(path);
+  // Only the unprotected coordinate approach may replan intermediate points.
+  // Check each exact edit once before comparing the existing hunt fingerprints.
+  if (path === "HuntNavigation.cs") {
+    for (const [change, prior] of [
+      ["    // Only the ordinary report-coordinate leg may change intermediate points.\n    // Ground is selected only when this loaded territory denies flight.\n    public bool MoveReportApproachSafe(List<Vector3> path, bool fly) =>\n        fly ? MovePathSafe(path, true)\n            : path.Count != 0 && IsReadySafe() && Provider.FollowRecoverable(path, false, allowFlight: false);\n\n    public bool IsPathRunningSafe()",
+       "    public bool IsPathRunningSafe()"],
+    ]) {
+      assert(source.split(change).length === 2, "Missing or duplicated report approach recovery hook in " + path);
+      source = source.replace(change, () => prior);
+    }
+  }
+  if (path === "Plugin.cs") {
+    for (const [change, prior] of [
+      ["        if (!huntNavigation.IsReadySafe() && !huntNavigation.Provider.RecoveringObstacle)\n        {\n            huntNavigation.StopSafe(\"mesh readiness was lost during explicit approach path lifecycle\");",
+       "        if (!huntNavigation.IsReadySafe())\n        {\n            huntNavigation.StopSafe(\"mesh readiness was lost during explicit approach path lifecycle\");"],
+      ["        if (huntNavigation.Provider.RecoveringObstacle)\n        {\n            // Keep mark discovery and the overall recovery deadline above active.\n            approachLastProgressUtc = now;\n            status = $\"Routing around an obstacle on the approach to {current.CreatureName}\";\n            return;\n        }\n\n        if (approachPathTask is not null)\n        {\n            var pathfindElapsed",
+       "        if (approachPathTask is not null)\n        {\n            var pathfindElapsed"],
+      ["if (!huntNavigation.MoveReportApproachSafe(path, approachRouteUsesFlight))",
+       "if (!huntNavigation.MovePathSafe(path, approachRouteUsesFlight))"],
+    ]) {
+      assert(source.split(change).length === 2, "Missing or duplicated report approach recovery hook in " + path);
+      source = source.replace(change, () => prior);
+    }
+  }
   // Reverse only the explicit movement acknowledgement hooks before
   // validating the original hunt contract. Do not loosen the baseline.
   if (path === "Plugin.cs") {
@@ -1016,4 +1040,4 @@ for (const workflow of ["build.yml", "release.yml"]) {
     assert(content.includes(check), `${workflow} must enforce ${check}`);
   }
 }
-console.log("Sentinel Modern 2 audit passed: exact Core 0.13.0.1 packages, shared UI, passive history hooks, and baseline hunt sources after removing exact reviewed travel changes.");
+console.log("Sentinel Modern 2 audit passed: exact Core 0.13.0.5 packages, shared UI, passive history hooks, and baseline hunt sources after removing exact reviewed travel changes.");

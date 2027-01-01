@@ -2,6 +2,10 @@
 
 S Rank Sentinel is a standalone Dalamud S-rank orchestrator. HuntAlerts and Sonar supply S-rank reports and map coordinates, while Sentinel owns the complete hunt lifecycle.
 
+## Obstacle recovery in 0.8.4.4
+
+S Rank already mounts and flies to reported coordinates in flight-enabled territories. Where flight is unavailable, SentinelCore can try a ground detour to the same approach waypoint. Spotting the mark still takes priority and the hunt deadline still applies. Protected parking, retreat and tag routes retain their own candidate checks and exclusion rules.
+
 ## Navigation in 0.8.4.1
 
 Add `https://love.puni.sh/ment.json` to Dalamud custom repositories and enable [MappingTheRealm (MTR) 2.0+](https://github.com/PunishXIV/MappingTheRealm). **Plugins** shows compatibility and mesh readiness. It offers the repository only when MappingTheRealm is missing. Use **Open Settings** to configure the installed plugin or manage it in Dalamud. Hunting uses MTR’s native IPC. Keep Lifestream enabled for World Visit. Review its independent requirements and any other add-ons before removing a navigation plugin.
